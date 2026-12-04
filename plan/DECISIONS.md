@@ -53,6 +53,14 @@ The build now mirrors a production data platform on Google Cloud. This section s
 | --- | --- | --- |
 | Debate model | **Gemma 4 26B A4B IT**, Vertex AI MaaS, model id `google/gemma-4-26b-a4b-it-maas`. One model for every role, including the summarizer and the judge. | Open-weight, and the call is the OpenAI chat-completions API at `https://aiplatform.googleapis.com/v1/projects/PROJECT/locations/global/endpoints/openapi/chat/completions`. Authentication is a Google access token, the same application-default credentials as BigQuery. Function calling is how the ReAct tools run. The checked-in debate spec keeps `provider` and `model_id` empty until milestone 3 submits a new `debate_spec` version. Composer, custom Vertex endpoints, and Gemini stay off. This is the only Vertex call. |
 
+## Closed on 4 December 2026
+
+| Topic | Decision | Consequence for the build |
+| --- | --- | --- |
+| Langfuse | Self-hosted Langfuse v3 in Compose, profile `langfuse`. Not Langfuse Cloud. | Transcripts stay on infrastructure we run. Traces go over OpenTelemetry to its OTLP endpoint, so there is no Langfuse SDK dependency. The live CI workflow sends traces only when a Langfuse it can reach is configured. |
+| Eval gates in CI | Both. Every push scores the latest recorded batch in `evals/runs/`. A separate `eval` workflow runs live debates on Vertex through Workload Identity Federation. | The push gate needs no cloud credentials. A live batch is committed to become the gated batch. |
+| Object store image | Docker Hub no longer serves `minio/minio`. Compose uses `cgr.dev/chainguard/minio`. | Same S3 API; the container runs as root to own its data directory. |
+
 ## Still open, and when it gets closed
 
 | Topic | Closes in |

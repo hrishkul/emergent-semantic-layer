@@ -47,3 +47,37 @@ Passage locators are stable, so an ontology can cite them:
 | Complexity Rules | complexity label |
 
 `python -m esl.corpus index` reads the schema workbook and replaces the `erp_mtdd_schema` corpus. `python -m esl.corpus search "<query>"` prints the top passages.
+
+## Milestone 4 design
+
+The answer key is `specs/eval_exceptions_erp_mtdd.json`: ten exceptions the judge's proposal has to carry.
+
+| Origin | Exception | Where the debate can find it |
+| --- | --- | --- |
+| Documented | `Invoices` duplicates `Customer Invoices` | Column dictionary, `Invoices.Customer_Invoice_ID` |
+| Documented | CRM `Quotes` duplicates `Sales Quotes` | Column dictionary, `Quotes.Sales_Quote_ID` |
+| Documented | A Void invoice is not revenue | Column dictionary, `Customer Invoices.Status` |
+| Documented | An Exempt tax code is not a taxed sale | Column dictionary, `Tax Codes.Tax_Type` |
+| Documented | Returned shipments and Return movements | `Order Fulfillment.Status`, `Stock Movements.Movement_Type` |
+| Documented | Stock Levels is a balance, Stock Movements the flow | `Stock Movements.Movement_Type` |
+| Planted | Two sales orders name customers that do not exist | Profile: orphans on `Sales Orders.Customer_ID`; sample rows |
+| Planted | `Sales_Order_ID` is not unique | Profile: primary key violated; sample rows |
+| Planted | `Customer Invoices.Legacy_Invoice_Ref` is undocumented | Profile: column drift; sample rows |
+| Planted | Zad Gulf Trading FZE, legal entity 2, is a customer of entity 1 | Sample rows of `customers` and `companies` |
+
+Planted exceptions exist only inside an eval run. `esl.evals` wraps the debate's tools: the profile gains the key, orphan, and drift failures, and `sample_rows` returns the planted rows ahead of the warehouse rows. Bronze, BigQuery, and the approved profile are not changed, and an eval run never submits its ontology for review.
+
+Scoring reads only the recorded transcript, so the answer key can change and an old batch can be scored again.
+
+- **Recall** is the share of exceptions the proposal carries. A rule is either a table role (`invoices` as `duplicate`) or a set of patterns that all match inside one node or edge. The report also gives recall over the whole transcript, so a miss shows whether the panel never raised it or the judge dropped it. The hand-written ontology scores 0.10, so the gate is not met by the reference model alone.
+- **Stability** is the mean pairwise Jaccard similarity of the proposals' structural facts: node ids, each node's tables and roles, and each edge's source, target, and column. A run without a valid proposal agrees with nothing.
+- **Budget**: each run under $8 and 900 seconds, and not stopped by the ledger.
+
+Gates come from `specs/ontology_debate.json`: mean recall at least 0.70, stability at least 0.75 over 3 runs.
+
+Every model call is a Langfuse generation inside one trace per run, sent over OpenTelemetry to Langfuse's OTLP endpoint. Recall, transcript recall, and batch stability are posted as scores on that trace. Without Langfuse keys nothing is exported. Langfuse v3 runs in Compose under the `langfuse` profile.
+
+CI gates two ways.
+
+- `ci` (every push) scores the latest batch committed under `evals/runs/`, and fails when there is none or a gate fails. It needs no credentials.
+- `eval` (manual, and Mondays) runs 3 live debates on Vertex through Workload Identity Federation, gates them, and uploads the batch. It runs only when the repository variables `GCP_PROJECT`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, and `GCP_SERVICE_ACCOUNT` are set. The service account needs Vertex AI User, BigQuery Job User, BigQuery Data Viewer on `bronze_erp_mtdd`, and Storage Object Viewer on the bucket. `LANGFUSE_HOST` (variable) and `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` (secrets) are optional, and need a Langfuse that GitHub can reach.

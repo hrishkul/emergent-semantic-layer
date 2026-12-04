@@ -75,3 +75,25 @@ ERP_MTDD_DIR=/path/to/the/kaggle/version .venv/bin/python -m esl.corpus index
 `POST /proposals` opens a review. The only policy is `human_required`.
 
 `POST /proposals/{id}/decision` records `approved` or `rejected` with an actor and a reason. A second decision is refused.
+
+## Debate evals
+
+Langfuse (optional) runs in Compose on `http://127.0.0.1:3001`, with local keys `pk-lf-esl-local` and `sk-lf-esl-local`:
+
+```bash
+docker compose --profile langfuse up -d langfuse-web langfuse-worker
+```
+
+A live batch of 3 debates needs Google application-default credentials, the indexed corpus, and `BQ_PROJECT`. It writes `evals/runs/<batch>/`, prints the gates, and exits 1 when one fails:
+
+```bash
+LANGFUSE_HOST=http://127.0.0.1:3001 LANGFUSE_PUBLIC_KEY=pk-lf-esl-local LANGFUSE_SECRET_KEY=sk-lf-esl-local .venv/bin/python -m esl.evals run
+```
+
+Score a recorded batch again (CI scores the latest one on every push):
+
+```bash
+.venv/bin/python -m esl.evals score
+```
+
+The answer key and the gates are described in [plan/PHASE_1.md](plan/PHASE_1.md#milestone-4-design).

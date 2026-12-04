@@ -8,8 +8,10 @@ requires-python = ">=3.12"
 dependencies = [
   "boto3>=1.35",
   "fastapi>=0.115",
-  "opentelemetry-exporter-otlp-proto-http>=1.27",
-  "opentelemetry-sdk>=1.27",
+  # FastAPI's telemetry calls the logs API that OpenTelemetry 1.46 changed.
+  "opentelemetry-api>=1.27,<1.46",
+  "opentelemetry-exporter-otlp-proto-http>=1.27,<1.46",
+  "opentelemetry-sdk>=1.27,<1.46",
   "psycopg[binary]>=3.2",
   "pydantic>=2.9",
   "uvicorn>=0.32",

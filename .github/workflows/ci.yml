@@ -33,3 +33,5 @@ jobs:
       - run: ruff check src tests
       - run: python -m esl.migrate
       - run: pytest
+      - name: Debate eval gates on the latest recorded batch
+        run: python -m esl.evals score

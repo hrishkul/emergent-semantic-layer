@@ -497,6 +497,13 @@ def _profile_summary(profile: dict | None) -> str:
         for entry in profile.get("tables") or []
         if entry.get("source_name") and entry.get("table")
     ]
+    summary["relationships_not_ok"] = [
+        f"{rel.get('child')}.{rel.get('child_column')} -> "
+        f"{rel.get('parent')}.{rel.get('parent_key')}: {rel.get('status')}"
+        + (f", examples {rel.get('orphan_examples')}" if rel.get("orphan_examples") else "")
+        for rel in profile.get("relationships") or []
+        if rel.get("status") != "ok"
+    ][:20]
     summary["table_names"] = tables
     return json.dumps(summary)
 
