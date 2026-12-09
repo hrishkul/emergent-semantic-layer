@@ -541,7 +541,8 @@ def generated_files(directory: Path) -> set[str]:
         relative = path.relative_to(directory).as_posix()
         if not path.is_file() or relative.split("/")[0] in {"target", "logs", "dbt_packages"}:
             continue
-        if relative == "esl_compile.json" or HEADER in path.read_text(errors="ignore")[:200]:
+        manifests = {"esl_compile.json", "cube_manifest.json"}
+        if relative in manifests or HEADER in path.read_text(errors="ignore")[:200]:
             found.add(relative)
     return found
 

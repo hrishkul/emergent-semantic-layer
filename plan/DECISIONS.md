@@ -60,6 +60,8 @@ The build now mirrors a production data platform on Google Cloud. This section s
 | Langfuse | Self-hosted Langfuse v3 in Compose, profile `langfuse`. Not Langfuse Cloud. | Transcripts stay on infrastructure we run. Traces go over OpenTelemetry to its OTLP endpoint, so there is no Langfuse SDK dependency. The live CI workflow sends traces only when a Langfuse it can reach is configured. |
 | Eval gates in CI | Both. Every push scores the latest recorded batch in `evals/runs/`. A separate `eval` workflow runs live debates on Vertex through Workload Identity Federation. | The push gate needs no cloud credentials. A live batch is committed to become the gated batch. |
 | dbt test target | DuckDB runs the compiled dbt project in CI over the bronze Parquet. BigQuery stays the only warehouse. | `dbt build` and the KPI reconciliations are tested on every push without Google credentials. A type cast is written once, as a macro with a BigQuery and a DuckDB mapping. |
+| Cube SQL API guardrail | SQL push-down off. Only registry KPIs are measures. | Cube refuses an aggregation that is not the measure's own and any aggregate over a dimension. Superset and the MCP server see only approved measures. |
+| DuckDB version | The `warehouse` extra pins DuckDB 1.3, the version Cube 1.3 bundles. | Cube can read the DuckDB file dbt writes in CI. |
 | Object store image | Docker Hub no longer serves `minio/minio`. Compose uses `cgr.dev/chainguard/minio`. | Same S3 API; the container runs as root to own its data directory. |
 
 ## Still open, and when it gets closed

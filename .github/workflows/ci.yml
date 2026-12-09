@@ -59,3 +59,16 @@ jobs:
         env:
           BQ_PROJECT: ci-parse-only
         run: dbt parse --profiles-dir . --target bigquery --no-partial-parse
+      - name: The Cube model is what the manifest compiles to, and matches gold
+        run: |
+          python -m esl.cube check
+          python -m esl.cube verify --duckdb dbt/target/esl.duckdb
+      - name: Cube SQL API on the duckdb gold
+        run: |
+          docker compose --profile serving-duckdb up -d cube-duckdb
+          for i in $(seq 1 60); do (echo > /dev/tcp/127.0.0.1/15432) 2>/dev/null && break; sleep 2; done
+          sleep 5
+      - name: Approved measures equal gold through Cube; other aggregations are refused
+        run: python -m esl.cube check-sql-api --duckdb dbt/target/esl.duckdb
+      - if: failure()
+        run: docker compose --profile serving-duckdb logs cube-duckdb | tail -50

@@ -102,3 +102,26 @@ The compiler refuses a pair where a KPI measure is not a column of its node's au
 The same project runs on two targets. `bigquery` is the warehouse. `duckdb` reads the bronze Parquet files and exists so CI can run `dbt build` without cloud credentials. It is not a second warehouse.
 
 On the approved version 1 ontology: 9 silver tables, 6 dims, 3 facts (order, invoice line, quote), 83 tests including 3 reconciliations. `dbt build` on duckdb over the full extract passes all 101 nodes.
+
+## Milestone 6 design
+
+`esl.cube` compiles the same ontology, KPI registry, and column dictionary into a `cube_manifest`, then renders `cube/model/cubes/*.yml` from it. Both are checked in, and CI fails when they differ from what the inputs compile to. The API validates a `cube_manifest` like the other JSON artifacts, and `python -m esl.cube submit` proposes it for review.
+
+| Cube | From | Contents |
+| --- | --- | --- |
+| `fct_<node>` | `gold_erp_mtdd.fct_<node>` | The KPIs on that node as measures, with the registry's aggregation. The key, the foreign keys, and every column as dimensions. A many-to-one join to each dim it holds a key to |
+| `dim_<node>` | `gold_erp_mtdd.dim_<node>` | Dimensions only |
+
+Rules the API enforces on a manifest: cubes read `gold_erp_mtdd` only; measure types are `sum`, `count`, or `count_distinct`; measure names are unique across cubes; each cube has one primary key; joins name a cube in the manifest.
+
+Only registry KPIs are measures. Cube's SQL API runs with SQL push-down off, so it answers `MEASURE(booked_value)` or `SUM(booked_value)` and refuses `AVG(booked_value)` (the measure's aggregation is sum) and `SUM(total_amount)` (a dimension). Every column is referenced as `{CUBE}.column`, so a join cannot make it ambiguous. Date and datetime dimensions are `CAST(... AS TIMESTAMP)`, which reads the same on BigQuery and DuckDB.
+
+Compose has three services, under two profiles:
+
+- `cube` (profile `serving`): Cube over BigQuery, with application-default credentials mounted read-only. SQL API on 15432.
+- `cube-duckdb` (profile `serving-duckdb`): the same model over `dbt/target/esl.duckdb`. It is also reachable as `cube`. CI uses it to check that each measure through Cube equals the gold aggregate, and that the bad aggregations are refused.
+- `superset` (both profiles): Superset 5.0 with the Postgres driver added, on 8088.
+
+`python -m esl.superset` registers Cube's SQL API as a Superset database, the KPI's fact cube as a dataset, and a monthly bar chart of the KPI, then reads the chart's data back through Superset. On the DuckDB gold: booked value, 17 months, 6,652,192.88, equal to `sum(total_amount)` in `gold_erp_mtdd.fct_order`.
+
+Cube runs without dev mode and without Cube Store (in-memory cache and queue). Pre-aggregations, and Cube Store with them, wait until a query is slow enough to need one.

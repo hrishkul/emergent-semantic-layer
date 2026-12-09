@@ -197,8 +197,75 @@ services:
       timeout: 5s
       retries: 10
 
+  # Cube over the BigQuery gold dataset. SQL API on 15432, REST API on 4000.
+  # Reads application-default credentials: gcloud auth application-default login.
+  cube:
+    profiles: ["serving"]
+    image: cubejs/cube:v1.3.40
+    environment: &cube-env
+      CUBEJS_DB_TYPE: bigquery
+      CUBEJS_DB_BQ_PROJECT_ID: ${BQ_PROJECT:-unset}
+      CUBEJS_DB_BQ_LOCATION: ${BQ_LOCATION:-us-central1}
+      CUBEJS_DB_BQ_KEY_FILE: /secrets/adc.json
+      CUBEJS_API_SECRET: esl-local-cube-secret
+      CUBEJS_DEV_MODE: "false"
+      # One Cube instance and no pre-aggregations yet, so no Cube Store.
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: memory
+      CUBEJS_PG_SQL_PORT: "15432"
+      CUBEJS_SQL_USER: cube
+      CUBEJS_SQL_PASSWORD: cube
+      # Only approved measures aggregate. No SQL pushed down past the data model.
+      CUBESQL_SQL_PUSH_DOWN: "false"
+    volumes:
+      - ./cube:/cube/conf:ro
+      - ${GOOGLE_APPLICATION_CREDENTIALS:-${HOME}/.config/gcloud/application_default_credentials.json}:/secrets/adc.json:ro
+    ports:
+      - "127.0.0.1:4000:4000"
+      - "127.0.0.1:15432:15432"
+
+  # The same data model over the DuckDB gold that dbt builds in CI. For local checks only.
+  cube-duckdb:
+    profiles: ["serving-duckdb"]
+    image: cubejs/cube:v1.3.40
+    environment:
+      <<: *cube-env
+      CUBEJS_DB_TYPE: duckdb
+      CUBEJS_DB_DUCKDB_DATABASE_PATH: /warehouse/esl.duckdb
+    networks:
+      default:
+        # Superset reaches either Cube as cube:15432.
+        aliases: [cube]
+    volumes:
+      - ./cube:/cube/conf:ro
+      - ./dbt/target:/warehouse
+    ports:
+      - "127.0.0.1:4000:4000"
+      - "127.0.0.1:15432:15432"
+
+  superset:
+    profiles: ["serving", "serving-duckdb"]
+    build: ./deploy/superset
+    environment:
+      SUPERSET_CONFIG_PATH: /app/esl/superset_config.py
+      SUPERSET_SECRET_KEY: esl-local-superset-secret
+    command:
+      - sh
+      - -c
+      - >-
+        superset db upgrade &&
+        (superset fab create-admin --username admin --firstname ESL --lastname Admin
+        --email admin@esl.local --password esl-local-admin || true) &&
+        superset init &&
+        /usr/bin/run-server.sh
+    volumes:
+      - ./deploy/superset/superset_config.py:/app/esl/superset_config.py:ro
+      - superset-home:/app/superset_home
+    ports:
+      - "127.0.0.1:8088:8088"
+
 volumes:
   esl-postgres:
+  superset-home:
   langfuse-postgres:
   langfuse-clickhouse:
   langfuse-minio:

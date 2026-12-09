@@ -112,6 +112,40 @@ The same build on DuckDB, as CI runs it:
 cd dbt && ESL_DBT_TARGET=duckdb ../.venv-dbt/bin/dbt build --profiles-dir .
 ```
 
+## Serving: Cube and Superset
+
+`cube/` is compiled from the same specs. Do not edit it by hand:
+
+```bash
+.venv/bin/python -m esl.cube build
+```
+
+Propose the manifest for review:
+
+```bash
+ESL_API_URL=http://127.0.0.1:8091 .venv/bin/python -m esl.cube submit
+```
+
+Cube over BigQuery and Superset (needs `gcloud auth application-default login`, and silver and gold built):
+
+```bash
+BQ_PROJECT=<project> docker compose --profile serving up -d --build cube superset
+```
+
+Or over the DuckDB gold from the dbt build above:
+
+```bash
+docker compose --profile serving-duckdb up -d --build cube-duckdb superset
+```
+
+Then chart a KPI. It prints the chart URL; Superset is on http://127.0.0.1:8088 (admin / esl-local-admin):
+
+```bash
+.venv/bin/python -m esl.superset --measure booked_value
+```
+
+Cube's SQL API is on `postgresql://cube:cube@127.0.0.1:15432/cube`. `SELECT MEASURE(booked_value) FROM fct_order` works; `SELECT AVG(booked_value) FROM fct_order` is refused.
+
 ## Debate evals
 
 Langfuse (optional) runs in Compose on `http://127.0.0.1:3001`, with local keys `pk-lf-esl-local` and `sk-lf-esl-local`:
