@@ -35,3 +35,27 @@ jobs:
       - run: pytest
       - name: Debate eval gates on the latest recorded batch
         run: python -m esl.evals score
+
+  warehouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[warehouse]"
+      - name: The dbt project is what the ontology compiles to
+        run: python -m esl.compile check
+      - name: Bronze Parquet for the duckdb target
+        run: python -m esl.compile bronze-parquet
+      - name: dbt build on duckdb, with key, relationship, and KPI reconciliation tests
+        working-directory: dbt
+        env:
+          ESL_DBT_TARGET: duckdb
+        run: dbt build --profiles-dir .
+      - name: The bigquery target parses
+        working-directory: dbt
+        env:
+          BQ_PROJECT: ci-parse-only
+        run: dbt parse --profiles-dir . --target bigquery --no-partial-parse

@@ -76,6 +76,42 @@ ERP_MTDD_DIR=/path/to/the/kaggle/version .venv/bin/python -m esl.corpus index
 
 `POST /proposals/{id}/decision` records `approved` or `rejected` with an actor and a reason. A second decision is refused.
 
+## Warehouse
+
+`dbt/` is compiled from the approved ontology and KPI registry. Do not edit it by hand.
+
+```bash
+.venv-dbt/bin/python -m esl.compile build
+```
+
+To compile from the newest approved versions in the review queue instead of `specs/`:
+
+```bash
+.venv-dbt/bin/python -m esl.compile build --from-api http://127.0.0.1:8091
+```
+
+dbt pins protobuf below what Dagster needs, so it gets its own virtual environment:
+
+```bash
+python -m venv .venv-dbt && .venv-dbt/bin/pip install -e ".[warehouse]"
+```
+
+Build silver and gold in BigQuery with application-default credentials (run from `dbt/`):
+
+```bash
+BQ_PROJECT=<project> ../.venv-dbt/bin/dbt build --profiles-dir .
+```
+
+The same build on DuckDB, as CI runs it:
+
+```bash
+.venv-dbt/bin/python -m esl.compile bronze-parquet
+```
+
+```bash
+cd dbt && ESL_DBT_TARGET=duckdb ../.venv-dbt/bin/dbt build --profiles-dir .
+```
+
 ## Debate evals
 
 Langfuse (optional) runs in Compose on `http://127.0.0.1:3001`, with local keys `pk-lf-esl-local` and `sk-lf-esl-local`:

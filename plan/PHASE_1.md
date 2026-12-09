@@ -81,3 +81,24 @@ CI gates two ways.
 
 - `ci` (every push) scores the latest batch committed under `evals/runs/`, and fails when there is none or a gate fails. It needs no credentials.
 - `eval` (manual, and Mondays) runs 3 live debates on Vertex through Workload Identity Federation, gates them, and uploads the batch. It runs only when the repository variables `GCP_PROJECT`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, and `GCP_SERVICE_ACCOUNT` are set. The service account needs Vertex AI User, BigQuery Job User, BigQuery Data Viewer on `bronze_erp_mtdd`, and Storage Object Viewer on the bucket. `LANGFUSE_HOST` (variable) and `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` (secrets) are optional, and need a Langfuse that GitHub can reach.
+
+## Milestone 5 design
+
+`esl.compile` turns an approved ontology and KPI registry into the dbt project in `dbt/`. It is a plain function of three inputs: the ontology, the KPI registry, and the column dictionary of the pinned schema workbook. `dbt/esl_compile.json` records their hashes. Every generated file says it is generated, and CI fails when `dbt/` is not what the inputs compile to.
+
+| Layer | Dataset | What the compiler writes |
+| --- | --- | --- |
+| Bronze | `bronze_erp_mtdd` | dbt sources over the milestone 1 external tables, one per authoritative node table, with `not_null` and `unique` on the documented primary key |
+| Silver | `silver_erp_mtdd` | `silver_<node>`: every documented column of the node's authoritative table, cast to its column-dictionary type, in snake case. Primary-key tests, and one `relationships` test per ontology edge. Duplicate tables (`invoices`) are not modeled |
+| Gold | `gold_erp_mtdd` | `fct_<node>` for each node that carries a KPI, `dim_<node>` for each node a fact points to. A fact keeps its own columns, a `<target>_key` per outgoing edge, and its parents' keys through one left join per parent. Gold keys are tested against the dims |
+| Reconciliation | | `tests/reconcile_<kpi>.sql`: the KPI aggregate on bronze, silver, and gold agree within 0.01. A join that fans out or drops rows fails it |
+
+Type map: BIGINT and INT to INT64, DECIMAL to NUMERIC, VARCHAR and TEXT to STRING, DATE to DATE, DATETIME to DATETIME, TIME to TIME, BOOLEAN to BOOL. A cast that fails stops the build; silver does not hide bad values as nulls.
+
+Key names are `<target>_key`. When a node has two edges to the same target, each key is `<edge name>_<target>_key`. A key inherited through a parent is dropped when the fact already has its own key to that target.
+
+The compiler refuses a pair where a KPI measure is not a column of its node's authoritative table, an edge column is missing, or a node table has no one-column primary key.
+
+The same project runs on two targets. `bigquery` is the warehouse. `duckdb` reads the bronze Parquet files and exists so CI can run `dbt build` without cloud credentials. It is not a second warehouse.
+
+On the approved version 1 ontology: 9 silver tables, 6 dims, 3 facts (order, invoice line, quote), 83 tests including 3 reconciliations. `dbt build` on duckdb over the full extract passes all 101 nodes.

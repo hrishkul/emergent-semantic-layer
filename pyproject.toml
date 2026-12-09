@@ -39,6 +39,16 @@ index = [
 debate = [
   "langgraph>=0.2",
 ]
+# dbt pins protobuf below what Dagster's gRPC wants, so it installs on its own.
+warehouse = [
+  "dbt-core>=1.10,<2",
+  "dbt-bigquery>=1.10,<2",
+  "dbt-duckdb>=1.9,<2",
+  "kagglehub>=1.0",
+  "openpyxl>=3.1",
+  "pandas>=2.2",
+  "pyarrow>=17",
+]
 
 [build-system]
 requires = ["setuptools>=68"]
