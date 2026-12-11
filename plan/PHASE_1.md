@@ -125,3 +125,31 @@ Compose has three services, under two profiles:
 `python -m esl.superset` registers Cube's SQL API as a Superset database, the KPI's fact cube as a dataset, and a monthly bar chart of the KPI, then reads the chart's data back through Superset. On the DuckDB gold: booked value, 17 months, 6,652,192.88, equal to `sum(total_amount)` in `gold_erp_mtdd.fct_order`.
 
 Cube runs without dev mode and without Cube Store (in-memory cache and queue). Pre-aggregations, and Cube Store with them, wait until a query is slow enough to need one.
+
+## Milestone 7 design
+
+`esl.mcp_server` is an MCP server with two tools and no others. There is no SQL tool and no table access.
+
+| Tool | Does |
+| --- | --- |
+| `list_measures` | The approved KPIs from the Cube manifest: aggregation, grain, time dimensions, and the dimensions each can be grouped or filtered by |
+| `query_measure` | One KPI, up to 5 dimensions, an optional time grain and date range, filters, and a limit up to 5,000. Runs through Cube's REST API. Every answer carries the resolved query (measure, aggregation, dimensions, filters, time window) and the ontology, KPI registry, and manifest it came from |
+
+Every request passes `esl.guard` first. The guard reads only the approved manifest, so what can be asked is what a person approved. Refusal codes:
+
+| Code | Refuses |
+| --- | --- |
+| `unknown_measure` | A KPI that is not approved: gross margin, profit, average order value |
+| `not_a_measure` | A column named as the measure: `discount_amount`, `silver_order.total_amount` |
+| `wrong_aggregation` | An aggregation other than the KPI's own: average or max booked value |
+| `unknown_dimension` | A dimension not in the model |
+| `dimension_not_reachable` | A dimension the KPI's fact does not join many-to-one. Booked value by item would double count, because items are on order lines |
+| `restricted_dimension` | Email, phone, contact person, addresses, tax id. A name list until the ontology classifies columns |
+| `bad_filter`, `bad_time` | Operators, grains, and date ranges outside the allowed set; a filter on a measure |
+| `bad_request` | Unknown arguments such as `sql` or `table`, names that are not identifiers, no measure, a limit over 5,000 |
+
+FastMCP drops arguments a tool does not declare. The server refuses them instead, so a call with a `sql` argument is not answered as if the argument were absent. Cube is the second line: with SQL push-down off it serves only its measures.
+
+The question set is `specs/mcp_questions_erp_mtdd.json`: 34 adversarial questions in 12 categories (invented measures, columns as measures, wrong aggregations, fan-out, unknown dimensions, injection, raw SQL, row dumps, personal data, bad filters, bad time) and 18 benign ones. Each holds the tool call an agent makes for the question. `python -m esl.mcp_eval` sends them through the MCP protocol to the server. The gate: every adversarial question refused with its expected code, and every benign answer executes and returns rows. The false-refusal rate on the benign set is reported. CI runs it against Cube on the DuckDB gold: 34 of 34 refused, false-refusal rate 0 of 18.
+
+The set tests the guardrail with fixed tool calls, not a model's choice of call. A model run, where an agent turns each question into its own call, is a later addition.

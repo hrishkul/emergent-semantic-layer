@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -e ".[dev,pipeline,debate]"
+      - run: pip install -e ".[dev,pipeline,debate,mcp]"
       - run: ruff check src tests
       - run: python -m esl.migrate
       - run: pytest
@@ -44,7 +44,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -e ".[warehouse]"
+      - run: pip install -e ".[warehouse,mcp]"
       - name: The dbt project is what the ontology compiles to
         run: python -m esl.compile check
       - name: Bronze Parquet for the duckdb target
@@ -70,5 +70,7 @@ jobs:
           sleep 5
       - name: Approved measures equal gold through Cube; other aggregations are refused
         run: python -m esl.cube check-sql-api --duckdb dbt/target/esl.duckdb
+      - name: MCP server - adversarial questions refused, benign answered through Cube
+        run: python -m esl.mcp_eval
       - if: failure()
         run: docker compose --profile serving-duckdb logs cube-duckdb | tail -50

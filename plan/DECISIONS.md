@@ -62,6 +62,8 @@ The build now mirrors a production data platform on Google Cloud. This section s
 | dbt test target | DuckDB runs the compiled dbt project in CI over the bronze Parquet. BigQuery stays the only warehouse. | `dbt build` and the KPI reconciliations are tested on every push without Google credentials. A type cast is written once, as a macro with a BigQuery and a DuckDB mapping. |
 | Cube SQL API guardrail | SQL push-down off. Only registry KPIs are measures. | Cube refuses an aggregation that is not the measure's own and any aggregate over a dimension. Superset and the MCP server see only approved measures. |
 | DuckDB version | The `warehouse` extra pins DuckDB 1.3, the version Cube 1.3 bundles. | Cube can read the DuckDB file dbt writes in CI. |
+| MCP guardrail | Two tools, no SQL. A request is validated against the approved Cube manifest before Cube sees it. Unknown tool arguments are refused, not dropped. | The adversarial set is a CI gate. Personal-data columns are refused by name until the ontology classifies columns. |
+| dbt-core | Capped below 1.13. | Adding the MCP SDK let pip pick a 1.13 beta. CI stays on a release. |
 | Object store image | Docker Hub no longer serves `minio/minio`. Compose uses `cgr.dev/chainguard/minio`. | Same S3 API; the container runs as root to own its data directory. |
 
 ## Still open, and when it gets closed

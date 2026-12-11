@@ -146,6 +146,38 @@ Then chart a KPI. It prints the chart URL; Superset is on http://127.0.0.1:8088 
 
 Cube's SQL API is on `postgresql://cube:cube@127.0.0.1:15432/cube`. `SELECT MEASURE(booked_value) FROM fct_order` works; `SELECT AVG(booked_value) FROM fct_order` is refused.
 
+## MCP server
+
+Approved KPIs only, through Cube. Install, then point an MCP client at it (Cube must be running, see above):
+
+```bash
+.venv/bin/pip install -e ".[mcp]"
+```
+
+```json
+{
+  "mcpServers": {
+    "esl": {
+      "command": "/path/to/emergent-semantic-layer/.venv/bin/python",
+      "args": ["-m", "esl.mcp_server"],
+      "env": {"ESL_CUBE_URL": "http://127.0.0.1:4000", "ESL_CUBE_SECRET": "esl-local-cube-secret"}
+    }
+  }
+}
+```
+
+Or serve streamable HTTP on `http://127.0.0.1:8765/mcp`:
+
+```bash
+.venv/bin/python -m esl.mcp_server --http 8765
+```
+
+Score the adversarial and benign question sets (add `--no-cube` to check the guardrail without Cube):
+
+```bash
+.venv/bin/python -m esl.mcp_eval
+```
+
 ## Debate evals
 
 Langfuse (optional) runs in Compose on `http://127.0.0.1:3001`, with local keys `pk-lf-esl-local` and `sk-lf-esl-local`:
