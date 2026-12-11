@@ -74,3 +74,26 @@ jobs:
         run: python -m esl.mcp_eval
       - if: failure()
         run: docker compose --profile serving-duckdb logs cube-duckdb | tail -50
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+      - name: VM scripts parse
+        working-directory: infra/vm
+        run: bash -n startup.sh && bash -n deploy.sh
+      - name: Production compose file resolves
+        working-directory: .
+        env:
+          ESL_REGISTRY: example
+          ESL_TAG: ci
+        run: docker compose -f deploy/compose.prod.yaml --profile jobs config -q

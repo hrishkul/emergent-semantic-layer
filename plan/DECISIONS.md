@@ -66,8 +66,17 @@ The build now mirrors a production data platform on Google Cloud. This section s
 | dbt-core | Capped below 1.13. | Adding the MCP SDK let pip pick a 1.13 beta. CI stays on a release. |
 | Object store image | Docker Hub no longer serves `minio/minio`. Compose uses `cgr.dev/chainguard/minio`. | Same S3 API; the container runs as root to own its data directory. |
 
+## Closed on 11 December 2026
+
+| Topic | Decision | Consequence for the build |
+| --- | --- | --- |
+| Compute Engine machine size | `e2-standard-2` (2 vCPU, 8 GB), a Terraform variable. `e2-standard-4` if Langfuse runs on the VM too. | Postgres, the API, Cube, Superset, and the MCP server fit in 8 GB. Langfuse stays in local Compose. |
+| Deploys | The VM pulls. CI sets one metadata key; a timer on the VM starts the images it names and reports back. | No SSH from CI and no inbound access for deploys. The deployer account can change that one instance only. |
+| Access | IAP tunnels only, by default. No public service ports, no NAT gateway. | People reach Superset, Cube, the API, and the MCP server with `gcloud compute start-iap-tunnel`. The MCP server has no auth of its own, so it must not be opened with `ingress_cidrs`. |
+| Terraform state | A private, versioned bucket per project, made by `infra/bootstrap.sh`. | Generated secrets are in state, so the state bucket is as sensitive as Secret Manager. |
+
 ## Still open, and when it gets closed
 
 | Topic | Closes in |
 | --- | --- |
-| Compute Engine machine size for the demo | Milestone 8. Local Compose is the development target until then |
+| Authentication in front of Superset and the MCP server for anyone outside IAP | When the demo has users outside the project |

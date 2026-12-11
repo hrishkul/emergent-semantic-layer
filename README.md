@@ -178,6 +178,36 @@ Score the adversarial and benign question sets (add `--no-cube` to check the gua
 .venv/bin/python -m esl.mcp_eval
 ```
 
+## Deploy to Google Cloud
+
+Once per project (needs `gcloud auth login` as a project owner):
+
+```bash
+infra/bootstrap.sh <project-id>
+```
+
+```bash
+cd infra/terraform && cp terraform.tfvars.example terraform.tfvars
+```
+
+Edit `terraform.tfvars`, then:
+
+```bash
+terraform init -backend-config="bucket=<project-id>-tfstate"
+```
+
+```bash
+terraform apply
+```
+
+`terraform output github_variables` prints the repository variables the `deploy` and `eval` workflows read. Set them under Settings, Secrets and variables, Actions, Variables. The next green `ci` run on `main` deploys. Reach the services through IAP; `terraform output tunnel_commands` prints one command per service.
+
+Build silver and gold on the VM:
+
+```bash
+gcloud compute ssh esl-vm --zone us-central1-a --tunnel-through-iap -- sudo docker compose -p esl -f /opt/esl/compose.yaml --env-file /opt/esl/.env --profile jobs run --rm dbt
+```
+
 ## Debate evals
 
 Langfuse (optional) runs in Compose on `http://127.0.0.1:3001`, with local keys `pk-lf-esl-local` and `sk-lf-esl-local`:

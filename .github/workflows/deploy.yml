@@ -1,0 +1,72 @@
+name: deploy
+
+# Builds the five images, pushes them to Artifact Registry tagged with the
+# commit, and moves esl-vm's image tag. The VM pulls and restarts within a
+# minute and reports the tag back as a guest attribute, which this waits for.
+# Runs after ci passes on main, or by hand. Needs the repository variables
+# that `terraform output github_variables` prints.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      vars.GCP_DEPLOYER_SERVICE_ACCOUNT != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      REGISTRY: ${{ vars.GCP_ARTIFACT_REGISTRY }}
+      TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+      VM: ${{ vars.GCP_VM }}
+      ZONE: ${{ vars.GCP_ZONE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+      - name: Build and push images
+        run: |
+          set -euo pipefail
+          build() {
+            docker build -t "$REGISTRY/$1:$TAG" -f "$2" "$3"
+            docker push "$REGISTRY/$1:$TAG"
+          }
+          build esl-api Dockerfile .
+          build esl-pipeline Dockerfile.pipeline .
+          build esl-dbt Dockerfile.dbt .
+          build esl-cube deploy/cube/Dockerfile .
+          build esl-superset deploy/superset/Dockerfile deploy/superset
+      - name: Point esl-vm at the new tag
+        run: gcloud compute instances add-metadata "$VM" --zone "$ZONE" --metadata "esl-image-tag=$TAG"
+      - name: Wait for esl-vm to report the tag
+        run: |
+          for i in $(seq 1 40); do
+            deployed=$(gcloud compute instances get-guest-attributes "$VM" --zone "$ZONE" \
+              --query-path=esl/deployed-tag --format='value(value)' 2>/dev/null || true)
+            if [ "$deployed" = "$TAG" ]; then
+              echo "esl-vm is running $TAG"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "esl-vm did not report $TAG within 20 minutes (last: ${deployed:-none})" >&2
+          exit 1
