@@ -53,8 +53,30 @@ The build now mirrors a production data platform on Google Cloud. This section s
 | --- | --- | --- |
 | Debate model | **Gemma 4 26B A4B IT**, Vertex AI MaaS, model id `google/gemma-4-26b-a4b-it-maas`. One model for every role, including the summarizer and the judge. | Open-weight, and the call is the OpenAI chat-completions API at `https://aiplatform.googleapis.com/v1/projects/PROJECT/locations/global/endpoints/openapi/chat/completions`. Authentication is a Google access token, the same application-default credentials as BigQuery. Function calling is how the ReAct tools run. The checked-in debate spec keeps `provider` and `model_id` empty until milestone 3 submits a new `debate_spec` version. Composer, custom Vertex endpoints, and Gemini stay off. This is the only Vertex call. |
 
+## Closed on 4 December 2026
+
+| Topic | Decision | Consequence for the build |
+| --- | --- | --- |
+| Langfuse | Self-hosted Langfuse v3 in Compose, profile `langfuse`. Not Langfuse Cloud. | Transcripts stay on infrastructure we run. Traces go over OpenTelemetry to its OTLP endpoint, so there is no Langfuse SDK dependency. The live CI workflow sends traces only when a Langfuse it can reach is configured. |
+| Eval gates in CI | Both. Every push scores the latest recorded batch in `evals/runs/`. A separate `eval` workflow runs live debates on Vertex through Workload Identity Federation. | The push gate needs no cloud credentials. A live batch is committed to become the gated batch. |
+| dbt test target | DuckDB runs the compiled dbt project in CI over the bronze Parquet. BigQuery stays the only warehouse. | `dbt build` and the KPI reconciliations are tested on every push without Google credentials. A type cast is written once, as a macro with a BigQuery and a DuckDB mapping. |
+| Cube SQL API guardrail | SQL push-down off. Only registry KPIs are measures. | Cube refuses an aggregation that is not the measure's own and any aggregate over a dimension. Superset and the MCP server see only approved measures. |
+| DuckDB version | The `warehouse` extra pins DuckDB 1.3, the version Cube 1.3 bundles. | Cube can read the DuckDB file dbt writes in CI. |
+| MCP guardrail | Two tools, no SQL. A request is validated against the approved Cube manifest before Cube sees it. Unknown tool arguments are refused, not dropped. | The adversarial set is a CI gate. Personal-data columns are refused by name until the ontology classifies columns. |
+| dbt-core | Capped below 1.13. | Adding the MCP SDK let pip pick a 1.13 beta. CI stays on a release. |
+| Object store image | Docker Hub no longer serves `minio/minio`. Compose uses `cgr.dev/chainguard/minio`. | Same S3 API; the container runs as root to own its data directory. |
+
+## Closed on 11 December 2026
+
+| Topic | Decision | Consequence for the build |
+| --- | --- | --- |
+| Compute Engine machine size | `e2-standard-2` (2 vCPU, 8 GB), a Terraform variable. `e2-standard-4` if Langfuse runs on the VM too. | Postgres, the API, Cube, Superset, and the MCP server fit in 8 GB. Langfuse stays in local Compose. |
+| Deploys | The VM pulls. CI sets one metadata key; a timer on the VM starts the images it names and reports back. | No SSH from CI and no inbound access for deploys. The deployer account can change that one instance only. |
+| Access | IAP tunnels only, by default. No public service ports, no NAT gateway. | People reach Superset, Cube, the API, and the MCP server with `gcloud compute start-iap-tunnel`. The MCP server has no auth of its own, so it must not be opened with `ingress_cidrs`. |
+| Terraform state | A private, versioned bucket per project, made by `infra/bootstrap.sh`. | Generated secrets are in state, so the state bucket is as sensitive as Secret Manager. |
+
 ## Still open, and when it gets closed
 
 | Topic | Closes in |
 | --- | --- |
-| Compute Engine machine size for the demo | Milestone 8. Local Compose is the development target until then |
+| Authentication in front of Superset and the MCP server for anyone outside IAP | When the demo has users outside the project |

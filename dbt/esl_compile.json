@@ -1,0 +1,45 @@
+{
+  "compiler": "esl.compile",
+  "project": "esl_erp_mtdd",
+  "ontology": {
+    "name": "erp-mtdd",
+    "sha256": "83fba2bdb61b1824"
+  },
+  "kpi_registry": {
+    "name": "erp-mtdd",
+    "sha256": "ad94fc9c0e967153"
+  },
+  "column_dictionary_sha256": "3c008e3d50224759",
+  "datasets": {
+    "bronze": "bronze_erp_mtdd",
+    "silver": "silver_erp_mtdd",
+    "gold": "gold_erp_mtdd"
+  },
+  "silver": [
+    "silver_legal_entity",
+    "silver_customer",
+    "silver_item",
+    "silver_stock",
+    "silver_quote",
+    "silver_order",
+    "silver_order_line",
+    "silver_invoice",
+    "silver_invoice_line"
+  ],
+  "gold": [
+    "dim_customer",
+    "dim_invoice",
+    "dim_item",
+    "dim_legal_entity",
+    "dim_order",
+    "dim_quote",
+    "fct_order",
+    "fct_invoice_line",
+    "fct_quote"
+  ],
+  "reconciliations": [
+    "reconcile_booked_value",
+    "reconcile_invoiced_revenue",
+    "reconcile_quoted_value"
+  ]
+}

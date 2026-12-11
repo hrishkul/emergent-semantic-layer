@@ -1,0 +1,68 @@
+name: eval
+
+# Live debate evals on Gemma. Runs only when the repository variables for
+# Workload Identity Federation are set. The batch is uploaded as an artifact;
+# commit it under evals/runs/ to make it the batch the ci workflow gates on.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Debates in the batch
+        default: "3"
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  live:
+    if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: esl
+          POSTGRES_PASSWORD: esl
+          POSTGRES_DB: esl
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U esl -d esl"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://esl:esl@127.0.0.1:5432/esl
+      BQ_PROJECT: ${{ vars.GCP_PROJECT }}
+      BQ_DATASET: bronze_erp_mtdd
+      BQ_LOCATION: us-central1
+      ESL_DEBATE_QUIET: "1"
+      LANGFUSE_HOST: ${{ vars.LANGFUSE_HOST }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - run: pip install -e ".[pipeline,debate,index]"
+      - run: python -m esl.migrate
+      - name: Index the schema workbook for search_documents
+        run: python -m esl.corpus index
+      - name: Run the batch and gate it
+        run: python -m esl.evals run --runs "${{ inputs.runs || '3' }}" --out eval-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-batch
+          path: eval-out/

@@ -75,3 +75,157 @@ ERP_MTDD_DIR=/path/to/the/kaggle/version .venv/bin/python -m esl.corpus index
 `POST /proposals` opens a review. The only policy is `human_required`.
 
 `POST /proposals/{id}/decision` records `approved` or `rejected` with an actor and a reason. A second decision is refused.
+
+## Warehouse
+
+`dbt/` is compiled from the approved ontology and KPI registry. Do not edit it by hand.
+
+```bash
+.venv-dbt/bin/python -m esl.compile build
+```
+
+To compile from the newest approved versions in the review queue instead of `specs/`:
+
+```bash
+.venv-dbt/bin/python -m esl.compile build --from-api http://127.0.0.1:8091
+```
+
+dbt pins protobuf below what Dagster needs, so it gets its own virtual environment:
+
+```bash
+python -m venv .venv-dbt && .venv-dbt/bin/pip install -e ".[warehouse]"
+```
+
+Build silver and gold in BigQuery with application-default credentials (run from `dbt/`):
+
+```bash
+BQ_PROJECT=<project> ../.venv-dbt/bin/dbt build --profiles-dir .
+```
+
+The same build on DuckDB, as CI runs it:
+
+```bash
+.venv-dbt/bin/python -m esl.compile bronze-parquet
+```
+
+```bash
+cd dbt && ESL_DBT_TARGET=duckdb ../.venv-dbt/bin/dbt build --profiles-dir .
+```
+
+## Serving: Cube and Superset
+
+`cube/` is compiled from the same specs. Do not edit it by hand:
+
+```bash
+.venv/bin/python -m esl.cube build
+```
+
+Propose the manifest for review:
+
+```bash
+ESL_API_URL=http://127.0.0.1:8091 .venv/bin/python -m esl.cube submit
+```
+
+Cube over BigQuery and Superset (needs `gcloud auth application-default login`, and silver and gold built):
+
+```bash
+BQ_PROJECT=<project> docker compose --profile serving up -d --build cube superset
+```
+
+Or over the DuckDB gold from the dbt build above:
+
+```bash
+docker compose --profile serving-duckdb up -d --build cube-duckdb superset
+```
+
+Then chart a KPI. It prints the chart URL; Superset is on http://127.0.0.1:8088 (admin / esl-local-admin):
+
+```bash
+.venv/bin/python -m esl.superset --measure booked_value
+```
+
+Cube's SQL API is on `postgresql://cube:cube@127.0.0.1:15432/cube`. `SELECT MEASURE(booked_value) FROM fct_order` works; `SELECT AVG(booked_value) FROM fct_order` is refused.
+
+## MCP server
+
+Approved KPIs only, through Cube. Install, then point an MCP client at it (Cube must be running, see above):
+
+```bash
+.venv/bin/pip install -e ".[mcp]"
+```
+
+```json
+{
+  "mcpServers": {
+    "esl": {
+      "command": "/path/to/emergent-semantic-layer/.venv/bin/python",
+      "args": ["-m", "esl.mcp_server"],
+      "env": {"ESL_CUBE_URL": "http://127.0.0.1:4000", "ESL_CUBE_SECRET": "esl-local-cube-secret"}
+    }
+  }
+}
+```
+
+Or serve streamable HTTP on `http://127.0.0.1:8765/mcp`:
+
+```bash
+.venv/bin/python -m esl.mcp_server --http 8765
+```
+
+Score the adversarial and benign question sets (add `--no-cube` to check the guardrail without Cube):
+
+```bash
+.venv/bin/python -m esl.mcp_eval
+```
+
+## Deploy to Google Cloud
+
+Once per project (needs `gcloud auth login` as a project owner):
+
+```bash
+infra/bootstrap.sh <project-id>
+```
+
+```bash
+cd infra/terraform && cp terraform.tfvars.example terraform.tfvars
+```
+
+Edit `terraform.tfvars`, then:
+
+```bash
+terraform init -backend-config="bucket=<project-id>-tfstate"
+```
+
+```bash
+terraform apply
+```
+
+`terraform output github_variables` prints the repository variables the `deploy` and `eval` workflows read. Set them under Settings, Secrets and variables, Actions, Variables. The next green `ci` run on `main` deploys. Reach the services through IAP; `terraform output tunnel_commands` prints one command per service.
+
+Build silver and gold on the VM:
+
+```bash
+gcloud compute ssh esl-vm --zone us-central1-a --tunnel-through-iap -- sudo docker compose -p esl -f /opt/esl/compose.yaml --env-file /opt/esl/.env --profile jobs run --rm dbt
+```
+
+## Debate evals
+
+Langfuse (optional) runs in Compose on `http://127.0.0.1:3001`, with local keys `pk-lf-esl-local` and `sk-lf-esl-local`:
+
+```bash
+docker compose --profile langfuse up -d langfuse-web langfuse-worker
+```
+
+A live batch of 3 debates needs Google application-default credentials, the indexed corpus, and `BQ_PROJECT`. It writes `evals/runs/<batch>/`, prints the gates, and exits 1 when one fails:
+
+```bash
+LANGFUSE_HOST=http://127.0.0.1:3001 LANGFUSE_PUBLIC_KEY=pk-lf-esl-local LANGFUSE_SECRET_KEY=sk-lf-esl-local .venv/bin/python -m esl.evals run
+```
+
+Score a recorded batch again (CI scores the latest one on every push):
+
+```bash
+.venv/bin/python -m esl.evals score
+```
+
+The answer key and the gates are described in [plan/PHASE_1.md](plan/PHASE_1.md#milestone-4-design).
