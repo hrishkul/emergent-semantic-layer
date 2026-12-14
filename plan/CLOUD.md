@@ -92,18 +92,14 @@ In the console, in the project:
 
 1. Cloud Storage: create one bucket, location type **Region**, `us-central1`, storage class Standard, uniform access, public access prevention on. Turn on **object versioning**.
 2. IAM: use one service account for the artifact store (currently `agent-bucket-access`). On the bucket only (not the project), grant it **Storage Object User**. It cannot create or list buckets, so the API never creates one on Cloud Storage.
-3. Cloud Storage, Settings, Interoperability: create an **HMAC key for that service account**. Copy the access key and secret once. Store them in a local `.env` or a password manager, never in the repository.
+3. Cloud Storage, Settings, Interoperability: create an **HMAC key for that service account**. Copy the access key and secret once. Keep them in your password manager or your local `.env`, never in the repository.
 4. Leave Secret Manager off. The model API key is Phase 1.
 
-Point the API at the bucket:
+Point the API at the bucket. On your machine, run the init step, answer `y` to the local-run values, and type the HMAC key at the hidden prompts. It writes `.env` at the repository root, readable by you only, and never prints the key:
 
 ```bash
-export ARTIFACT_BACKEND=s3
-export S3_ENDPOINT=https://storage.googleapis.com
-export S3_REGION=us-central1
-export S3_BUCKET=<bucket name>
-export S3_ACCESS_KEY=<HMAC access key>
-export S3_SECRET_KEY=<HMAC secret>
+python scripts/gcp_setup.py --init-env
+set -a; . ./.env; set +a
 .venv/bin/python -m esl.check_store
 ```
 
@@ -114,7 +110,7 @@ The driver sends checksums only when an operation requires them, because the Clo
 ## Milestone 1 on Google Cloud: BigQuery bronze
 
 1. Enable the **BigQuery API** in the project.
-2. On your Mac, log in for application default credentials: `gcloud auth application-default login`, then `gcloud config set project project-9a3d61d7-226e-4e0b-bad`. Your user account is a project owner, so it can create the `bronze_erp_mtdd` dataset and read the bucket for external tables. A dedicated pipeline service account replaces this in milestone 8, with Terraform.
+2. On your Mac, log in for application default credentials: `gcloud auth application-default login`, then `gcloud config set project` with your project ID. Your user account is a project owner, so it can create the `bronze_erp_mtdd` dataset and read the bucket for external tables. A dedicated pipeline service account replaces this in milestone 8, with Terraform.
 3. Optional safety net: in BigQuery, set a custom quota on query bytes per day.
 
 The pipeline writes Parquet through the S3 driver (HMAC key) and creates external tables through the BigQuery client (application default credentials).

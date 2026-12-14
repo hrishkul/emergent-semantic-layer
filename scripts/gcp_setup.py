@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Set up Google Cloud for emergent-semantic-layer, from your own machine.
 
-    # create .env at the repo root from the list in SETUP.md (or add to yours), then:
+    python scripts/gcp_setup.py --init-env   # asks for each value, writes .env
     python scripts/gcp_setup.py --dry-run
     python scripts/gcp_setup.py
 
@@ -22,7 +22,9 @@ repository's main branch act as that deploy account.
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
+import os
 import re
 import shlex
 import shutil
@@ -138,7 +140,9 @@ class Config:
         def get(key: str, default: str | None = None) -> str:
             value = env.get(key, "").strip() or default
             if value is None:
-                raise SetupError(f"{key} is missing from .env (SETUP.md lists every setting)")
+                raise SetupError(
+                    f"{key} is missing from .env (run: python scripts/gcp_setup.py --init-env)"
+                )
             return value
 
         project = get("GCP_PROJECT_ID")
@@ -202,6 +206,151 @@ class Config:
             ),
             set_github_variables=get("SET_GITHUB_VARIABLES", "0") == "1",
         )
+
+
+# --- writing .env on your machine -------------------------------------------
+
+
+@dataclass(frozen=True)
+class Field:
+    key: str
+    help: str
+    default: str = ""
+    secret: bool = False  # typed hidden, never echoed or printed
+    local: bool = False  # only for local runs, not read by this script
+
+
+_PLAIN = re.compile(r"[A-Za-z0-9_./:@%+=,-]*")
+
+
+def _env_line(key: str, value: str) -> str:
+    """One KEY=value line that parse_env reads back and a shell can source as is."""
+
+    if "\n" in value or "\r" in value:
+        raise SetupError(f"{key}: a value cannot span lines")
+    if _PLAIN.fullmatch(value):
+        return f"{key}={value}"
+    if "'" not in value:
+        return f"{key}='{value}'"
+    if not any(c in value for c in '$`\\"!'):
+        return f'{key}="{value}"'
+    raise SetupError(f'{key}: this value mixes a single quote with $, `, \\, " or !')
+
+
+def _gitignored(root: Path) -> bool:
+    gitignore = root / ".gitignore"
+    if not gitignore.is_file():
+        return False
+    return any(line.strip() in {".env", "/.env"} for line in gitignore.read_text().splitlines())
+
+
+def init_env(
+    path: Path,
+    ask: Callable[[str], str] = input,
+    ask_secret: Callable[[str], str] = getpass.getpass,
+    out: Callable[[str], None] = print,
+) -> None:
+    """Asks for each setting and writes .env, readable by you only.
+
+    Press Enter to keep the value in brackets. Hidden values are typed without
+    echo and are never printed. Keys already in .env that this script does not
+    know are kept as they are.
+    """
+
+    if not _gitignored(path.parent):
+        raise SetupError(f".env is not in {path.parent / '.gitignore'}; add it before writing one")
+    existing = parse_env(path.read_text()) if path.is_file() else {}
+    out(f"Writing {path}. Press Enter to keep the value in brackets.")
+    lines = [
+        "# Written by scripts/gcp_setup.py --init-env.",
+        "# It stays on this computer: git ignores it. Rerun --init-env to change it.",
+    ]
+    want_local = None
+    for field in ENV_FIELDS:
+        current = existing.get(field.key, field.default)
+        if field.local:
+            if want_local is None:
+                answer = ask("\nAlso set the local-run values (pipeline, debate)? [y/N]: ")
+                want_local = answer.strip().lower() in {"y", "yes"}
+            if not want_local:
+                if field.key in existing:
+                    lines.append(_env_line(field.key, current))
+                continue
+        out(f"\n{field.help}")
+        if field.secret:
+            hint = "keep current" if current else "empty"
+            value = ask_secret(f"{field.key} (hidden) [{hint}]: ") or current
+        else:
+            value = ask(f"{field.key} [{current}]: ").strip() or current
+        lines.append(_env_line(field.key, value))
+    known = {field.key for field in ENV_FIELDS}
+    for key, value in existing.items():
+        if key not in known:
+            lines.append(_env_line(key, value))
+    text = "\n".join(lines) + "\n"
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as handle:
+        handle.write(text)
+    os.chmod(path, 0o600)
+    out(f"\nSaved {path}, readable by you only. Next: python scripts/gcp_setup.py --dry-run")
+
+
+ENV_FIELDS = [
+    Field("GCP_PROJECT_ID", "Your Google Cloud project id (gcloud projects list shows it)."),
+    Field("GCP_REGION", "Region for the bucket, Artifact Registry and the VM.", "us-central1"),
+    Field("GCP_ZONE", "Zone for the VM.", "us-central1-a"),
+    Field(
+        "GITHUB_REPO",
+        "The only GitHub repository allowed to deploy, as owner/name.",
+        "hrishkul/emergent-semantic-layer",
+    ),
+    Field(
+        "GITHUB_OWNER_ID",
+        "Optional: your numeric GitHub user id (gh api users/hrishkul --jq .id).",
+    ),
+    Field("GCS_BUCKET", "The artifact bucket. Empty means S3_BUCKET. An existing one is kept."),
+    Field("AR_REPOSITORY", "Artifact Registry Docker repository for the API image.", "esl"),
+    Field("RUNTIME_SA_NAME", "Service account the VM runs as.", "esl-runtime"),
+    Field("DEPLOY_SA_NAME", "Service account GitHub Actions deploys as.", "esl-deployer"),
+    Field(
+        "HMAC_SECRET_NAME",
+        "Secret Manager secret that will hold the VM's bucket HMAC key.",
+        "esl-artifact-store-hmac",
+    ),
+    Field("VM_NAME", "The VM that runs Postgres and the API.", "esl-control-plane"),
+    Field("VM_MACHINE_TYPE", "e2-micro is always free in us-central1.", "e2-micro"),
+    Field("VM_DISK_GB", "Boot disk in GB. 30 is inside the free tier.", "30"),
+    Field("VPC_NETWORK", "VPC network for the VM and its firewall rule.", "default"),
+    Field("WIF_POOL_ID", "Workload Identity pool (can be shared across repos).", "github"),
+    Field("WIF_PROVIDER_ID", "Provider for this repository in that pool.", "esl-github"),
+    Field(
+        "SET_GITHUB_VARIABLES",
+        "1 sets the GitHub repository variables with gh, 0 prints them for you.",
+        "0",
+    ),
+    Field(
+        "DATABASE_URL",
+        "Local control-plane Postgres URL.",
+        "postgresql://esl:esl@127.0.0.1:5432/esl",
+        secret=True,
+        local=True,
+    ),
+    Field("ARTIFACT_BACKEND", "dir for a local folder, s3 for the bucket.", "dir", local=True),
+    Field("ARTIFACT_DIR", "Local artifact folder.", "/tmp/esl-artifacts", local=True),
+    Field("S3_ENDPOINT", "Bucket endpoint.", "https://storage.googleapis.com", local=True),
+    Field("S3_REGION", "Bucket region.", "us-central1", local=True),
+    Field("S3_BUCKET", "Bucket for local runs.", local=True),
+    Field("S3_ACCESS_KEY", "Your HMAC access key for local runs.", secret=True, local=True),
+    Field("S3_SECRET_KEY", "Your HMAC secret for local runs.", secret=True, local=True),
+    Field("BQ_PROJECT", "BigQuery project for the bronze dataset.", local=True),
+    Field("BQ_DATASET", "BigQuery bronze dataset.", "bronze_erp_mtdd", local=True),
+    Field("BQ_LOCATION", "BigQuery location.", "us-central1", local=True),
+    Field(
+        "ESL_API_URL", "Where the pipeline submits proposals.", "http://127.0.0.1:8091", local=True
+    ),
+    Field("ESL_ACTOR", "Name recorded on proposals.", local=True),
+    Field("ERP_MTDD_DIR", "Folder with the pinned Kaggle extract.", local=True),
+]
 
 
 # --- running gcloud ----------------------------------------------------------
@@ -773,11 +922,19 @@ def main(argv: Sequence[str] | None = None, shell: Shell | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--dry-run", action="store_true", help="print the commands, run nothing")
     parser.add_argument("--env", type=Path, default=ROOT / ".env", help="path to the .env file")
+    parser.add_argument(
+        "--init-env",
+        action="store_true",
+        help="ask for each setting and write .env, readable by you only",
+    )
     args = parser.parse_args(argv)
 
     try:
+        if args.init_env:
+            init_env(args.env)
+            return 0
         if not args.env.is_file():
-            raise SetupError(f"No .env at {args.env}. Create it from the list in SETUP.md.")
+            raise SetupError(f"No .env at {args.env}. Run: python scripts/gcp_setup.py --init-env")
         cfg = Config.from_env(parse_env(args.env.read_text()))
         sh = shell or Shell(dry_run=args.dry_run)
         if not sh.dry_run and not shutil.which("gcloud"):

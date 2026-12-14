@@ -15,12 +15,12 @@ The pinned Kaggle ERP seed, version 11 of `moutasmtamimi/dataset-erp-system-modu
 | Parquet in the bucket | `gs://esl-bucket-01-enterprise/bronze/erp_mtdd/44b5f43d09d1b186/` — 2 raw workbooks, 199 table files, 6 documentation sheets, 1 manifest |
 | `source_extract` approved | `erp-mtdd` version 1. Proposal `a724d23e-1ab4-4036-89ef-bdafb0901d53`, approved by Hrishikesh |
 | `source_profile` approved | `erp-mtdd` version 1. Proposal `1242e16e-be09-44bf-bc4c-94001c4588b9`, approved by Hrishikesh. 199/199 primary keys ok, 748 relationships ok |
-| BigQuery answers a query | Dataset `bronze_erp_mtdd` in `us-central1`, project `project-9a3d61d7-226e-4e0b-bad`. 199 external tables. `accounting_periods` returns 19 rows |
+| BigQuery answers a query | Dataset `bronze_erp_mtdd` in `us-central1` in your project. 199 external tables. `accounting_periods` returns 19 rows |
 
 ## What this session did
 
 - Fast-forwarded local `main` to the remote, which already contained the bronze pipeline, the BigQuery warehouse decision, and the Cloud Storage driver.
-- Installed the Google Cloud CLI and signed in. Application default credentials use project `project-9a3d61d7-226e-4e0b-bad`.
+- Installed the Google Cloud CLI and signed in. Application default credentials use your project.
 - Put the bucket and BigQuery settings in a local `.env`. That file is gitignored. The HMAC key is not in the repository.
 - Ran `bronze_erp_mtdd`. The first run wrote the extract to the bucket and stopped because the review API was not running.
 - Started Postgres 16 and the API on `127.0.0.1:8091`, pointed at the Google bucket, and submitted the source-extract proposal. It was approved.
