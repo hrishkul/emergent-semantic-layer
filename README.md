@@ -13,6 +13,7 @@ Phase 0 built the control plane: a versioned artifact store, a review queue, tra
 - The debate framework is locked in [plan/DEBATE_FRAMEWORK.md](plan/DEBATE_FRAMEWORK.md), from the taxonomy in [arXiv:2607.26212](https://arxiv.org/html/2607.26212v1). The document is [specs/ontology_debate.json](specs/ontology_debate.json).
 - The debate model is Gemma 4 26B A4B IT on Vertex AI MaaS, `google/gemma-4-26b-a4b-it-maas`, one model for every role. See [plan/DECISIONS.md](plan/DECISIONS.md).
 - The service map and console steps are in [plan/CLOUD.md](plan/CLOUD.md).
+- One command on your machine sets up Google Cloud, then GitHub Actions deploys the control plane with no stored key. See [SETUP.md](SETUP.md).
 
 The project license is the MIT license in the GitHub repository `hrishkul/emergent-semantic-layer`. That repository currently holds the license only.
 

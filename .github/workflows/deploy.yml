@@ -1,0 +1,61 @@
+name: deploy
+
+# Builds the API image and deploys it to the control-plane VM after CI passes on
+# main, or when run by hand from the Actions tab. It does nothing until
+# scripts/gcp_setup.py has run and the repository variables it prints are set
+# (see SETUP.md). Sign-in is through Workload Identity Federation: no key is
+# stored anywhere. Deploying sets the VM's `esl-image` metadata key; a watcher
+# on the VM pulls that image and restarts the API (deploy/gcp/vm-startup.sh).
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      vars.GCP_WIF_PROVIDER != '' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push the API image
+        run: |
+          IMAGE="$REGISTRY/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_AR_REPOSITORY }}/api:$SHA"
+          gcloud auth configure-docker "$REGISTRY" --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Point the VM at the new image
+        run: |
+          gcloud compute instances add-metadata "${{ vars.ESL_VM_NAME }}" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --zone="${{ vars.GCP_ZONE }}" \
+            --metadata="esl-image=$IMAGE"
+          echo "The VM pulls $IMAGE and restarts the API within a minute."
