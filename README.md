@@ -24,7 +24,6 @@ Postgres 16 with the pgvector extension (`pgvector/pgvector:pg16` in Compose), t
 ```bash
 python -m venv .venv
 .venv/bin/pip install -e ".[dev]"
-export DATABASE_URL=postgresql://esl:esl@127.0.0.1:5432/esl
 .venv/bin/python -m esl.migrate
 .venv/bin/uvicorn esl.app:app --host 127.0.0.1 --port 8091
 ```
