@@ -53,7 +53,7 @@ A KPI may not share its name with a column of its own table; the compiler refuse
 - **MCP guard**: a snapshot KPI with a time axis or a date range is refused (`snapshot_over_time`); `list_measures` filters by vertical and gives a snapshot KPI no time dimensions. Bank account and IBAN joined the restricted dimensions. The question set grew to 46 adversarial and 33 benign questions: all 46 refused with the expected code, false-refusal rate 0 of 33, executed against Cube.
 - **Superset**: `esl.superset` will not chart a snapshot KPI over time.
 
-`python -m esl.propose ontology specs/ontology_erp_mtdd_v2.json` and `... kpi_registry specs/kpi_registry_erp_mtdd_v2.json` put the two specs in the review queue, with the newest approved version as the parent. A person approves them; until then the BigQuery build stays on version 1.
+`python -m esl.propose ontology specs/ontology_erp_mtdd_v2.json` and `... kpi_registry specs/kpi_registry_erp_mtdd_v2.json` put the two specs in the review queue, with the newest approved version as the parent. A person approves them. The committed `dbt/` and `cube/` are compiled from version 2, and the deploy workflow builds from them, so approve both specs before the next deploy to `main`.
 
 ### Data notes
 
