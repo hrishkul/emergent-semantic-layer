@@ -6,6 +6,7 @@ cubes:
     description: "The company that owns a transaction. Companies is the foundation master for multi-company tenancy."
     meta:
       node: legal_entity
+      vertical: shared
     dimensions:
       - name: legal_entity_key
         sql: "{CUBE}.legal_entity_key"

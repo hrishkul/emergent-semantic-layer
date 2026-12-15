@@ -6,6 +6,7 @@ cubes:
     description: "A booked commitment to a customer. Final order value exists before an invoice."
     meta:
       node: order
+      vertical: shared
     dimensions:
       - name: order_key
         sql: "{CUBE}.order_key"

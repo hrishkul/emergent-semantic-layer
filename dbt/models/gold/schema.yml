@@ -4,13 +4,26 @@ version: 2
 models:
   - name: dim_customer
     description: "A customer account that can place a quote or an order. Mastered in Sales."
+    config:
+      tags: [shared]
     columns:
       - name: customer_key
         data_tests:
           - not_null
           - unique
+  - name: dim_goods_receipt
+    description: "Goods physically received against a purchase order, into a warehouse."
+    config:
+      tags: [procurement]
+    columns:
+      - name: goods_receipt_key
+        data_tests:
+          - not_null
+          - unique
   - name: dim_invoice
     description: "External invoiced revenue. Customer Invoices is the authoritative accounts-receivable document. The Sales Invoices table duplicates it."
+    config:
+      tags: [shared]
     columns:
       - name: invoice_key
         data_tests:
@@ -18,6 +31,8 @@ models:
           - unique
   - name: dim_item
     description: "An item that can be quoted, ordered, invoiced, and stocked. Mastered on Inventory Items."
+    config:
+      tags: [shared]
     columns:
       - name: item_key
         data_tests:
@@ -25,6 +40,8 @@ models:
           - unique
   - name: dim_legal_entity
     description: "The company that owns a transaction. Companies is the foundation master for multi-company tenancy."
+    config:
+      tags: [shared]
     columns:
       - name: legal_entity_key
         data_tests:
@@ -32,20 +49,98 @@ models:
           - unique
   - name: dim_order
     description: "A booked commitment to a customer. Final order value exists before an invoice."
+    config:
+      tags: [shared]
     columns:
       - name: order_key
         data_tests:
           - not_null
           - unique
+  - name: dim_product
+    description: "A manufactured product. It extends an inventory item with its bill of materials and costs."
+    config:
+      tags: [production]
+    columns:
+      - name: product_key
+        data_tests:
+          - not_null
+          - unique
+  - name: dim_production_order
+    description: "An order to make a product. A good is available when production completes it, not when sales promises it."
+    config:
+      tags: [production]
+    columns:
+      - name: production_order_key
+        data_tests:
+          - not_null
+          - unique
+  - name: dim_purchase_order
+    description: "A commitment to buy from a vendor. The purchase belongs to the entity that buys."
+    config:
+      tags: [procurement]
+    columns:
+      - name: purchase_order_key
+        data_tests:
+          - not_null
+          - unique
+  - name: dim_purchase_order_line
+    description: "One item on a purchase order, with the quantity ordered and the quantity received so far."
+    config:
+      tags: [procurement]
+    columns:
+      - name: purchase_order_line_key
+        data_tests:
+          - not_null
+          - unique
   - name: dim_quote
     description: "A quotation addressed to a customer. Quote-to-order is a sales fact, and it is not yet booked revenue."
+    config:
+      tags: [sales]
     columns:
       - name: quote_key
         data_tests:
           - not_null
           - unique
+  - name: dim_vendor
+    description: "A supplier, service provider, or contractor that a legal entity buys from."
+    config:
+      tags: [procurement]
+    columns:
+      - name: vendor_key
+        data_tests:
+          - not_null
+          - unique
+  - name: dim_vendor_invoice
+    description: "A bill from a vendor against a purchase order. Its outstanding amount is a balance, not a flow."
+    config:
+      tags: [finance]
+    columns:
+      - name: vendor_invoice_key
+        data_tests:
+          - not_null
+          - unique
+  - name: dim_warehouse
+    description: "A place that holds stock, owned by one legal entity."
+    config:
+      tags: [inventory]
+    columns:
+      - name: warehouse_key
+        data_tests:
+          - not_null
+          - unique
+  - name: dim_work_order
+    description: "Work on the shop floor. The table also holds maintenance work orders; only those with a production order belong to production."
+    config:
+      tags: [production]
+    columns:
+      - name: work_order_key
+        data_tests:
+          - not_null
+          - unique
   - name: fct_order
     description: "one row per sales order. KPIs: booked_value = sum(Total_Amount)"
+    config:
+      tags: [sales, shared]
     columns:
       - name: order_key
         data_tests:
@@ -71,6 +166,8 @@ models:
                 field: quote_key
   - name: fct_invoice_line
     description: "one row per customer invoice line. KPIs: invoiced_revenue = sum(Line_Total)"
+    config:
+      tags: [sales]
     columns:
       - name: invoice_line_key
         data_tests:
@@ -108,6 +205,8 @@ models:
                 field: order_key
   - name: fct_quote
     description: "one row per sales quote. KPIs: quoted_value = sum(Total_Amount)"
+    config:
+      tags: [sales]
     columns:
       - name: quote_key
         data_tests:
@@ -125,3 +224,354 @@ models:
               arguments:
                 to: ref('dim_legal_entity')
                 field: legal_entity_key
+  - name: fct_receipt
+    description: "one row per customer receipt. KPIs: cash_collected = sum(Amount_Received)"
+    config:
+      tags: [finance]
+    columns:
+      - name: receipt_key
+        data_tests:
+          - not_null
+          - unique
+      - name: invoice_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_invoice')
+                field: invoice_key
+      - name: customer_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: legal_entity_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_legal_entity')
+                field: legal_entity_key
+      - name: order_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_order')
+                field: order_key
+  - name: fct_invoice
+    description: "one row per customer invoice. KPIs: receivables_outstanding = sum(Outstanding_Amount)"
+    config:
+      tags: [finance, shared]
+    columns:
+      - name: invoice_key
+        data_tests:
+          - not_null
+          - unique
+      - name: customer_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: legal_entity_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_legal_entity')
+                field: legal_entity_key
+      - name: order_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_order')
+                field: order_key
+      - name: quote_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_quote')
+                field: quote_key
+  - name: fct_vendor_invoice_line
+    description: "one row per vendor invoice line. KPIs: vendor_invoiced_amount = sum(Line_Total)"
+    config:
+      tags: [finance]
+    columns:
+      - name: vendor_invoice_line_key
+        data_tests:
+          - not_null
+          - unique
+      - name: vendor_invoice_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_vendor_invoice')
+                field: vendor_invoice_key
+      - name: item_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_item')
+                field: item_key
+      - name: vendor_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_vendor')
+                field: vendor_key
+      - name: purchase_order_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_purchase_order')
+                field: purchase_order_key
+      - name: legal_entity_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_legal_entity')
+                field: legal_entity_key
+  - name: fct_payment
+    description: "one row per payment to a vendor. KPIs: payments_made = sum(Amount_Paid)"
+    config:
+      tags: [finance]
+    columns:
+      - name: payment_key
+        data_tests:
+          - not_null
+          - unique
+      - name: vendor_invoice_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_vendor_invoice')
+                field: vendor_invoice_key
+      - name: vendor_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_vendor')
+                field: vendor_key
+      - name: legal_entity_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_legal_entity')
+                field: legal_entity_key
+      - name: purchase_order_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_purchase_order')
+                field: purchase_order_key
+  - name: fct_vendor_invoice
+    description: "one row per vendor invoice. KPIs: payables_outstanding = sum(Outstanding_Amount)"
+    config:
+      tags: [finance]
+    columns:
+      - name: vendor_invoice_key
+        data_tests:
+          - not_null
+          - unique
+      - name: vendor_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_vendor')
+                field: vendor_key
+      - name: purchase_order_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_purchase_order')
+                field: purchase_order_key
+      - name: legal_entity_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_legal_entity')
+                field: legal_entity_key
+  - name: fct_stock
+    description: "one row per item at a warehouse bin. KPIs: stock_on_hand = sum(Quantity_On_Hand)"
+    config:
+      tags: [inventory, shared]
+    columns:
+      - name: stock_key
+        data_tests:
+          - not_null
+          - unique
+      - name: item_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_item')
+                field: item_key
+      - name: legal_entity_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_legal_entity')
+                field: legal_entity_key
+      - name: warehouse_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_warehouse')
+                field: warehouse_key
+  - name: fct_stock_movement
+    description: "one row per stock movement. KPIs: net_units_moved = sum(Quantity); movement_cost = sum(Total_Cost)"
+    config:
+      tags: [inventory]
+    columns:
+      - name: stock_movement_key
+        data_tests:
+          - not_null
+          - unique
+      - name: item_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_item')
+                field: item_key
+      - name: warehouse_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_warehouse')
+                field: warehouse_key
+      - name: legal_entity_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_legal_entity')
+                field: legal_entity_key
+  - name: fct_purchase_order_line
+    description: "one row per purchase order line. KPIs: ordered_value = sum(Line_Total)"
+    config:
+      tags: [procurement]
+    columns:
+      - name: purchase_order_line_key
+        data_tests:
+          - not_null
+          - unique
+      - name: purchase_order_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_purchase_order')
+                field: purchase_order_key
+      - name: item_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_item')
+                field: item_key
+      - name: vendor_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_vendor')
+                field: vendor_key
+      - name: legal_entity_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_legal_entity')
+                field: legal_entity_key
+  - name: fct_goods_receipt_line
+    description: "one row per goods receipt line. KPIs: units_accepted = sum(Quantity_Accepted); units_rejected = sum(Quantity_Rejected)"
+    config:
+      tags: [procurement]
+    columns:
+      - name: goods_receipt_line_key
+        data_tests:
+          - not_null
+          - unique
+      - name: goods_receipt_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_goods_receipt')
+                field: goods_receipt_key
+      - name: purchase_order_line_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_purchase_order_line')
+                field: purchase_order_line_key
+      - name: item_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_item')
+                field: item_key
+      - name: purchase_order_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_purchase_order')
+                field: purchase_order_key
+      - name: vendor_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_vendor')
+                field: vendor_key
+      - name: warehouse_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_warehouse')
+                field: warehouse_key
+      - name: legal_entity_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_legal_entity')
+                field: legal_entity_key
+  - name: fct_production_order
+    description: "one row per production order. KPIs: units_completed = sum(Completed_Quantity); units_scrapped = sum(Scrapped_Quantity)"
+    config:
+      tags: [production]
+    columns:
+      - name: production_order_key
+        data_tests:
+          - not_null
+          - unique
+      - name: product_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_key
+      - name: legal_entity_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_legal_entity')
+                field: legal_entity_key
+      - name: item_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_item')
+                field: item_key
+  - name: fct_production_log
+    description: "one row per production log entry. KPIs: units_produced = sum(Quantity_Produced)"
+    config:
+      tags: [production]
+    columns:
+      - name: production_log_key
+        data_tests:
+          - not_null
+          - unique
+      - name: work_order_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_work_order')
+                field: work_order_key
+      - name: production_order_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_production_order')
+                field: production_order_key

@@ -25,14 +25,14 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from esl.kpi import KpiRegistry, check_against_ontology, parse_kpi_registry
-from esl.ontology import Ontology, parse_ontology
+from esl.kpi import AnyKpiRegistry, check_against_ontology, kpi_vertical, parse_kpi_registry
+from esl.ontology import AnyOntology, owner, parse_ontology
 from esl.schema import SchemaError, canonical_json
 
 ROOT = Path(__file__).resolve().parents[2]
 DBT_DIR = ROOT / "dbt"
-ONTOLOGY_PATH = ROOT / "specs" / "ontology_erp_mtdd.json"
-KPI_PATH = ROOT / "specs" / "kpi_registry_erp_mtdd.json"
+ONTOLOGY_PATH = ROOT / "specs" / "ontology_erp_mtdd_v2.json"
+KPI_PATH = ROOT / "specs" / "kpi_registry_erp_mtdd_v2.json"
 PROJECT = "esl_erp_mtdd"
 BRONZE = "bronze_erp_mtdd"
 SILVER = "silver_erp_mtdd"
@@ -76,8 +76,8 @@ class Fact:
 
 @dataclass
 class Plan:
-    ontology: Ontology
-    registry: KpiRegistry
+    ontology: AnyOntology
+    registry: AnyKpiRegistry
     tables: dict[str, SourceTable]  # node id -> authoritative table
     facts: dict[str, Fact]
     dims: list[str]
@@ -128,7 +128,7 @@ def dictionary_digest(tables: dict[str, SourceTable]) -> str:
 
 
 def plan_project(
-    ontology: Ontology, registry: KpiRegistry, tables: dict[str, SourceTable]
+    ontology: AnyOntology, registry: AnyKpiRegistry, tables: dict[str, SourceTable]
 ) -> Plan:
     errors: list[str] = []
     try:
@@ -169,6 +169,11 @@ def plan_project(
             )
         elif table.column(kpi.measure.column) is None:
             errors.append(f"{kpi.id}: {table.source_name} has no column {kpi.measure.column}")
+        if any(column.name == kpi.id for column in table.columns):
+            errors.append(
+                f"{kpi.id}: a column of {table.source_name} has the same name; "
+                "a measure and a column cannot share one"
+            )
         if kpi.node not in kpi_nodes:
             kpi_nodes.append(kpi.node)
     if errors:
@@ -184,7 +189,7 @@ def plan_project(
     return Plan(ontology, registry, by_node, facts, dims, digests)
 
 
-def _fact(node: str, ontology: Ontology, tables: dict[str, SourceTable]) -> Fact:
+def _fact(node: str, ontology: AnyOntology, tables: dict[str, SourceTable]) -> Fact:
     outgoing: dict[str, list] = {}
     for edge in ontology.edges:
         outgoing.setdefault(edge.source, []).append(edge)
@@ -255,6 +260,7 @@ def render(plan: Plan) -> dict[str, str]:
         "gold": [f"dim_{node}" for node in plan.dims]
         + [f"fct_{node}" for node in plan.facts],
         "reconciliations": [f"reconcile_{kpi.id}" for kpi in plan.registry.kpis],
+        "owners": {node: owner(plan.ontology, node) for node in plan.tables},
     }
     files["esl_compile.json"] = json.dumps(manifest, indent=2) + "\n"
     return files
@@ -412,8 +418,10 @@ def _silver_yml(plan: Plan) -> str:
             f"  - name: silver_{node_id}",
             f"    description: {json.dumps(node.description)}",
             "    config:",
+            f"      tags: [{owner(plan.ontology, node_id)}]",
             "      meta:",
             f"        node: {node_id}",
+            f"        vertical: {owner(plan.ontology, node_id)}",
             f"        grain: {json.dumps(node.grain)}",
             f"        source_table: {json.dumps(table.source_name)}",
             "    columns:",
@@ -469,6 +477,8 @@ def _gold_yml(plan: Plan) -> str:
         lines += [
             f"  - name: dim_{node}",
             f"    description: {json.dumps(nodes[node].description)}",
+            "    config:",
+            f"      tags: [{owner(plan.ontology, node)}]",
             "    columns:",
             f"      - name: {node}_key",
             "        data_tests:",
@@ -477,9 +487,12 @@ def _gold_yml(plan: Plan) -> str:
         ]
     for node, fact in plan.facts.items():
         measures = "; ".join(f"{k.id} = {k.aggregation}({k.measure.column})" for k in kpis[node])
+        tags = sorted({kpi_vertical(k) for k in kpis[node]} | {owner(plan.ontology, node)})
         lines += [
             f"  - name: fct_{node}",
             f"    description: {json.dumps(nodes[node].grain + '. KPIs: ' + measures)}",
+            "    config:",
+            f"      tags: [{', '.join(tags)}]",
             "    columns:",
             f"      - name: {node}_key",
             "        data_tests:",
@@ -509,7 +522,8 @@ def _reconcile_sql(kpi, table: SourceTable) -> str:
         bronze = f"sum(cast({column.source} as {{{{ esl_type('DECIMAL') }}}}))"
         silver = gold = f"sum({column.name})"
     return _sql(
-        f"""-- {kpi.id}: {kpi.aggregation}({kpi.measure.table}.{kpi.measure.column}).
+        f"""{{{{ config(tags=['{kpi_vertical(kpi)}']) }}}}
+-- {kpi.id}: {kpi.aggregation}({kpi.measure.table}.{kpi.measure.column}).
 -- Returns a row when bronze, silver, and gold disagree by more than {TOLERANCE}.
 with bronze as (
     select {bronze} as value from {{{{ source('{BRONZE}', '{table.slug}') }}}}
@@ -585,7 +599,7 @@ def load_docs() -> dict:
     return erp_mtdd.read_docs(files.schema)
 
 
-def approved_inputs(api_url: str) -> tuple[Ontology, KpiRegistry]:
+def approved_inputs(api_url: str) -> tuple[AnyOntology, AnyKpiRegistry]:
     """The newest approved ontology and KPI registry from the review API."""
 
     import urllib.request

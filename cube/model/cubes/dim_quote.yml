@@ -6,6 +6,7 @@ cubes:
     description: "A quotation addressed to a customer. Quote-to-order is a sales fact, and it is not yet booked revenue."
     meta:
       node: quote
+      vertical: sales
     dimensions:
       - name: quote_key
         sql: "{CUBE}.quote_key"

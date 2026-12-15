@@ -14,8 +14,10 @@ Refused, by code:
 - ``unknown_dimension``: not a dimension of any cube.
 - ``dimension_not_reachable``: a dimension the measure's fact does not join
   many-to-one. Grouping by it would fan out or mean nothing (booked value by item).
+- ``snapshot_over_time``: a balance (stock on hand, receivables outstanding)
+  with a time axis or window. A balance adds up across things, not across time.
 - ``restricted_dimension``: personal or contact data (email, phone, contact
-  person, addresses, tax id). Grouping a KPI by it lists those values. This is
+  person, addresses, tax id, bank account, IBAN). Grouping a KPI by it lists those values. This is
   a name list until the ontology classifies columns.
 - ``bad_filter``, ``bad_time``: an operator, grain, or date range outside the
   allowed set, or a filter on something that is not a reachable dimension.
@@ -53,6 +55,8 @@ RESTRICTED = (
     "shipping_address",
     "delivery_address",
     "tax_id",
+    "bank_account",
+    "iban",
 )
 _REQUEST_FIELDS = {"measure", "aggregation", "dimensions", "time", "filters", "limit"}
 
@@ -108,9 +112,11 @@ class Catalog:
             if d["name"] not in RESTRICTED
         ]
 
-    def describe(self) -> list[dict]:
+    def describe(self, vertical: str | None = None) -> list[dict]:
         out = []
         for name, (cube_name, measure) in sorted(self.measures.items()):
+            if vertical and measure.get("vertical", "sales") != vertical:
+                continue
             cube = self.cubes[cube_name]
             times = [
                 f"{cube_name}.{d['name']}" for d in cube["dimensions"] if d["type"] == "time"
@@ -121,9 +127,11 @@ class Catalog:
                     "title": measure["title"],
                     "description": measure["description"],
                     "aggregation": measure["type"],
+                    "vertical": measure.get("vertical", "sales"),
+                    "additivity": measure.get("additivity", "additive"),
                     "cube": cube_name,
                     "grain": cube["description"],
-                    "time_dimensions": times,
+                    "time_dimensions": [] if measure.get("additivity") == "snapshot" else times,
                     "dimensions": self.reachable_dimensions(cube_name),
                 }
             )
@@ -183,6 +191,14 @@ def resolve(request: Any, catalog: Catalog) -> Resolved | Refusal:
                 "an approved KPI.",
                 {"aggregation": measure["type"]},
             )
+
+    if request.get("time") is not None and measure.get("additivity") == "snapshot":
+        return Refusal(
+            "snapshot_over_time",
+            f"{bare} is a balance as of the extract. Summing it over time double counts; "
+            "group it by things (item, warehouse, customer), not by time.",
+            {"additivity": "snapshot"},
+        )
 
     reachable = catalog.reachable_dimensions(cube_name)
 

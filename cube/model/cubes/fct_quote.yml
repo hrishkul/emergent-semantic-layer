@@ -6,6 +6,7 @@ cubes:
     description: "A quotation addressed to a customer. Quote-to-order is a sales fact, and it is not yet booked revenue. Grain: one row per sales quote."
     meta:
       node: quote
+      vertical: sales
     joins:
       - name: dim_customer
         relationship: many_to_one
@@ -21,6 +22,8 @@ cubes:
         sql: "{CUBE}.total_amount"
         meta:
           kpi: quoted_value
+          vertical: sales
+          additivity: additive
     dimensions:
       - name: quote_key
         sql: "{CUBE}.quote_key"

@@ -73,3 +73,108 @@ sources:
             data_tests:
               - not_null
               - unique
+      - name: receipts
+        description: "Receipts, authoritative table of receipt"
+        columns:
+          - name: Receipt_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: vendor_invoices
+        description: "Vendor Invoices, authoritative table of vendor_invoice"
+        columns:
+          - name: Vendor_Invoice_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: vendor_invoice_lines
+        description: "Vendor Invoice Lines, authoritative table of vendor_invoice_line"
+        columns:
+          - name: Vendor_Invoice_Line_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: payments
+        description: "Payments, authoritative table of payment"
+        columns:
+          - name: Payment_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: warehouses
+        description: "Warehouses, authoritative table of warehouse"
+        columns:
+          - name: Warehouse_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: stock_movements
+        description: "Stock Movements, authoritative table of stock_movement"
+        columns:
+          - name: Stock_Movement_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: vendors
+        description: "Vendors, authoritative table of vendor"
+        columns:
+          - name: Vendor_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: purchase_orders
+        description: "Purchase Orders, authoritative table of purchase_order"
+        columns:
+          - name: Purchase_Order_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: purchase_order_lines
+        description: "Purchase Order Lines, authoritative table of purchase_order_line"
+        columns:
+          - name: Purchase_Order_Line_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: goods_receipts
+        description: "Goods Receipts, authoritative table of goods_receipt"
+        columns:
+          - name: Goods_Receipt_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: goods_receipt_lines
+        description: "Goods Receipt Lines, authoritative table of goods_receipt_line"
+        columns:
+          - name: Goods_Receipt_Line_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: product_catalog
+        description: "Product Catalog, authoritative table of product"
+        columns:
+          - name: Product_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: production_orders
+        description: "Production Orders, authoritative table of production_order"
+        columns:
+          - name: Production_Order_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: work_orders
+        description: "Work Orders, authoritative table of work_order"
+        columns:
+          - name: Work_Order_ID
+            data_tests:
+              - not_null
+              - unique
+      - name: production_logs
+        description: "Production Logs, authoritative table of production_log"
+        columns:
+          - name: Production_Log_ID
+            data_tests:
+              - not_null
+              - unique

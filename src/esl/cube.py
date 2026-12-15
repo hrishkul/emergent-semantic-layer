@@ -35,8 +35,8 @@ from esl.compile import (
     load_docs,
     plan_project,
 )
-from esl.kpi import parse_kpi_registry
-from esl.ontology import parse_ontology
+from esl.kpi import additivity, kpi_vertical, parse_kpi_registry
+from esl.ontology import owner, parse_ontology
 from esl.schema import SchemaError, canonical_json
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -64,6 +64,9 @@ class Measure(BaseModel):
     type: Literal["sum", "count", "count_distinct"]
     sql: str | None = None
     kpi: str = Field(pattern=_NAME)
+    vertical: Literal["sales", "finance", "inventory", "procurement", "production"]
+    # A snapshot is a balance: it adds up across things, never across time.
+    additivity: Literal["additive", "snapshot"]
 
     @model_validator(mode="after")
     def _sql_matches_type(self) -> "Measure":
@@ -96,6 +99,7 @@ class Cube(BaseModel):
     title: str = Field(min_length=1)
     description: str = Field(min_length=1)
     node: str = Field(pattern=_NAME)
+    vertical: Literal["shared", "sales", "finance", "inventory", "procurement", "production"]
     sql_table: str = Field(pattern=r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
     measures: list[Measure] = Field(default_factory=list)
     dimensions: list[Dimension] = Field(min_length=1)
@@ -181,6 +185,8 @@ def build_manifest(plan: Plan) -> CubeManifest:
                     type=kpi.aggregation,
                     sql=None if kpi.aggregation == "count" else f"{{CUBE}}.{column.name}",
                     kpi=kpi.id,
+                    vertical=kpi_vertical(kpi),
+                    additivity=additivity(kpi),
                 )
             )
         joins = [
@@ -197,6 +203,7 @@ def build_manifest(plan: Plan) -> CubeManifest:
                 title=nodes[node].name,
                 description=f"{nodes[node].description} Grain: {nodes[node].grain}.",
                 node=node,
+                vertical=owner(plan.ontology, node),
                 sql_table=f"{GOLD}.fct_{node}",
                 measures=measures,
                 dimensions=_unique(dimensions),
@@ -213,6 +220,7 @@ def build_manifest(plan: Plan) -> CubeManifest:
                 title=nodes[node].name,
                 description=nodes[node].description,
                 node=node,
+                vertical=owner(plan.ontology, node),
                 sql_table=f"{GOLD}.dim_{node}",
                 dimensions=_unique(dimensions + _columns(table)),
             )
@@ -266,6 +274,7 @@ def render_cube(cube: Cube) -> str:
         f"    description: {_q(cube.description)}",
         "    meta:",
         f"      node: {cube.node}",
+        f"      vertical: {cube.vertical}",
     ]
     if cube.joins:
         lines.append("    joins:")
@@ -286,7 +295,12 @@ def render_cube(cube: Cube) -> str:
             ]
             if measure.sql is not None:
                 lines.append(f"        sql: {_q(measure.sql)}")
-            lines += ["        meta:", f"          kpi: {measure.kpi}"]
+            lines += [
+                "        meta:",
+                f"          kpi: {measure.kpi}",
+                f"          vertical: {measure.vertical}",
+                f"          additivity: {measure.additivity}",
+            ]
     lines.append("    dimensions:")
     for dimension in cube.dimensions:
         lines += [

@@ -90,8 +90,8 @@ class Service:
             "cube_manifest_sha256": hashlib.sha256(canonical).hexdigest()[:16],
         }
 
-    def list_measures(self) -> dict:
-        return {"measures": self.catalog.describe(), **self.provenance}
+    def list_measures(self, vertical: str | None = None) -> dict:
+        return {"measures": self.catalog.describe(vertical), **self.provenance}
 
     def query_measure(self, request: dict) -> dict:
         result = resolve(request, self.catalog)
@@ -172,16 +172,21 @@ def build_server(service: Service):
             "Answers questions with approved KPIs only, through the Cube semantic layer. "
             "Call list_measures first. A KPI has one aggregation; you cannot change it. "
             "Group only by the dimensions list_measures gives for that measure. "
+            "A snapshot KPI is a balance: never put it on a time axis. "
             "Quote resolved_query and ontology when you answer."
         ),
     )
 
     @server.tool()
-    def list_measures() -> dict:
-        """The approved KPIs, with their aggregation, grain, and the dimensions each can be
-        grouped or filtered by. Ask nothing else."""
+    def list_measures(vertical: str | None = None) -> dict:
+        """The approved KPIs, with their vertical, aggregation, additivity, grain, and the
+        dimensions each can be grouped or filtered by. Ask nothing else.
 
-        return service.list_measures()
+        vertical: optionally one of sales, finance, inventory, procurement, production.
+        A snapshot KPI is a balance: group it by things, never by time.
+        """
+
+        return service.list_measures(vertical)
 
     @server.tool()
     def query_measure(

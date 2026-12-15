@@ -156,3 +156,43 @@ def test_cube_token_is_a_signed_jwt() -> None:
     assert base64.urlsafe_b64encode(expected).rstrip(b"=").decode() == signature
     claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
     assert claims["exp"] - claims["iat"] == 60
+
+
+@pytest.mark.parametrize(
+    ("request_", "code"),
+    [
+        ({"measure": "stock_on_hand", "time": {"dimension": "fct_stock.last_count_date"}},
+         "snapshot_over_time"),
+        ({"measure": "receivables_outstanding",
+          "time": {"dimension": "fct_invoice.invoice_date", "date_range":
+                   ["2025-01-01", "2025-12-31"]}}, "snapshot_over_time"),
+        ({"measure": "stock_on_hand", "dimensions": ["dim_warehouse.warehouse_name"]}, None),
+        ({"measure": "cash_collected", "time": {"dimension": "fct_receipt.receipt_date",
+                                                 "granularity": "month"}}, None),
+        ({"measure": "payments_made", "dimensions": ["dim_vendor.iban"]}, "restricted_dimension"),
+        ({"measure": "payments_made", "dimensions": ["dim_vendor.bank_account"]},
+         "restricted_dimension"),
+        ({"measure": "units_rejected", "dimensions": ["dim_vendor.vendor_name"]}, None),
+        ({"measure": "units_produced", "dimensions": ["dim_vendor.vendor_name"]},
+         "dimension_not_reachable"),
+    ],
+)
+def test_phase_2_guard_codes(request_, code) -> None:
+    assert _code(request_) == code
+
+
+def test_list_measures_filters_by_vertical_and_hides_time_for_balances() -> None:
+    finance = CATALOG.describe("finance")
+    assert {m["measure"] for m in finance} == {
+        "cash_collected",
+        "receivables_outstanding",
+        "vendor_invoiced_amount",
+        "payments_made",
+        "payables_outstanding",
+    }
+    balance = next(m for m in finance if m["measure"] == "receivables_outstanding")
+    assert balance["additivity"] == "snapshot"
+    assert balance["time_dimensions"] == []
+    assert "dim_vendor.iban" not in next(
+        m for m in finance if m["measure"] == "payments_made"
+    )["dimensions"]

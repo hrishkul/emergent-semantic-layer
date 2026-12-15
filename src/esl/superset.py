@@ -30,6 +30,11 @@ def chart_spec(manifest: dict, measure: str) -> dict:
         for item in cube.get("measures", []):
             if item["name"] != measure:
                 continue
+            if item.get("additivity") == "snapshot":
+                raise SystemExit(
+                    f"{measure} is a balance; it is never charted over time. "
+                    "Chart it by a dimension instead."
+                )
             times = [d["name"] for d in cube["dimensions"] if d["type"] == "time"]
             preferred = [t for t in times if t not in {"created_at", "updated_at"}]
             if not times:

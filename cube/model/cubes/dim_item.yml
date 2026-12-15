@@ -6,6 +6,7 @@ cubes:
     description: "An item that can be quoted, ordered, invoiced, and stocked. Mastered on Inventory Items."
     meta:
       node: item
+      vertical: shared
     dimensions:
       - name: item_key
         sql: "{CUBE}.item_key"

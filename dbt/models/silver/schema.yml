@@ -5,8 +5,10 @@ models:
   - name: silver_legal_entity
     description: "The company that owns a transaction. Companies is the foundation master for multi-company tenancy."
     config:
+      tags: [shared]
       meta:
         node: legal_entity
+        vertical: shared
         grain: "one row per company"
         source_table: "Companies"
     columns:
@@ -17,8 +19,10 @@ models:
   - name: silver_customer
     description: "A customer account that can place a quote or an order. Mastered in Sales."
     config:
+      tags: [shared]
       meta:
         node: customer
+        vertical: shared
         grain: "one row per customer"
         source_table: "Customers"
     columns:
@@ -36,8 +40,10 @@ models:
   - name: silver_item
     description: "An item that can be quoted, ordered, invoiced, and stocked. Mastered on Inventory Items."
     config:
+      tags: [shared]
       meta:
         node: item
+        vertical: shared
         grain: "one row per item"
         source_table: "Inventory Items"
     columns:
@@ -55,8 +61,10 @@ models:
   - name: silver_stock
     description: "Quantity on hand for an item in a warehouse bin. Stock moves on shipment and receipt, not when an order is booked."
     config:
+      tags: [shared]
       meta:
         node: stock
+        vertical: shared
         grain: "one row per item at a warehouse bin"
         source_table: "Stock Levels"
     columns:
@@ -78,11 +86,20 @@ models:
               arguments:
                 to: ref('silver_legal_entity')
                 field: company_id
+      - name: warehouse_id
+        description: "Stock Levels.Warehouse_ID: Warehouse where stock is held."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_warehouse')
+                field: warehouse_id
   - name: silver_quote
     description: "A quotation addressed to a customer. Quote-to-order is a sales fact, and it is not yet booked revenue."
     config:
+      tags: [sales]
       meta:
         node: quote
+        vertical: sales
         grain: "one row per sales quote"
         source_table: "Sales Quotes"
     columns:
@@ -107,8 +124,10 @@ models:
   - name: silver_order
     description: "A booked commitment to a customer. Final order value exists before an invoice."
     config:
+      tags: [shared]
       meta:
         node: order
+        vertical: shared
         grain: "one row per sales order"
         source_table: "Sales Orders"
     columns:
@@ -140,8 +159,10 @@ models:
   - name: silver_order_line
     description: "One item on a sales order, with the quantity and the line amount."
     config:
+      tags: [sales]
       meta:
         node: order_line
+        vertical: sales
         grain: "one row per sales order line"
         source_table: "Sales Order Lines"
     columns:
@@ -166,8 +187,10 @@ models:
   - name: silver_invoice
     description: "External invoiced revenue. Customer Invoices is the authoritative accounts-receivable document. The Sales Invoices table duplicates it."
     config:
+      tags: [shared]
       meta:
         node: invoice
+        vertical: shared
         grain: "one row per customer invoice"
         source_table: "Customer Invoices"
     columns:
@@ -199,8 +222,10 @@ models:
   - name: silver_invoice_line
     description: "One item on a customer invoice. Line total is quantity times unit price, less discount, plus tax."
     config:
+      tags: [sales]
       meta:
         node: invoice_line
+        vertical: sales
         grain: "one row per customer invoice line"
         source_table: "Customer Invoice Lines"
     columns:
@@ -222,3 +247,437 @@ models:
               arguments:
                 to: ref('silver_item')
                 field: item_id
+  - name: silver_receipt
+    description: "Cash received from a customer against an invoice. A receipt settles a receivable; it is not revenue."
+    config:
+      tags: [finance]
+      meta:
+        node: receipt
+        vertical: finance
+        grain: "one row per customer receipt"
+        source_table: "Receipts"
+    columns:
+      - name: receipt_id
+        data_tests:
+          - not_null
+          - unique
+      - name: customer_invoice_id
+        description: "Receipts.Customer_Invoice_ID: Customer invoice being settled."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_invoice')
+                field: customer_invoice_id
+      - name: customer_id
+        description: "Receipts.Customer_ID: Customer making the payment."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_customer')
+                field: customer_id
+      - name: company_id
+        description: "Receipts.Company_ID: Owning legal entity (multi-company tenancy)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_legal_entity')
+                field: company_id
+  - name: silver_vendor_invoice
+    description: "A bill from a vendor against a purchase order. Its outstanding amount is a balance, not a flow."
+    config:
+      tags: [finance]
+      meta:
+        node: vendor_invoice
+        vertical: finance
+        grain: "one row per vendor invoice"
+        source_table: "Vendor Invoices"
+    columns:
+      - name: vendor_invoice_id
+        data_tests:
+          - not_null
+          - unique
+      - name: vendor_id
+        description: "Vendor Invoices.Vendor_ID: Vendor who issued this invoice."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_vendor')
+                field: vendor_id
+      - name: po_id
+        description: "Vendor Invoices.PO_ID: Purchase order this invoice is for."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_purchase_order')
+                field: purchase_order_id
+      - name: company_id
+        description: "Vendor Invoices.Company_ID: Owning legal entity (multi-company tenancy)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_legal_entity')
+                field: company_id
+  - name: silver_vendor_invoice_line
+    description: "One item on a vendor invoice. The buyer's cost, not the seller's revenue."
+    config:
+      tags: [finance]
+      meta:
+        node: vendor_invoice_line
+        vertical: finance
+        grain: "one row per vendor invoice line"
+        source_table: "Vendor Invoice Lines"
+    columns:
+      - name: vendor_invoice_line_id
+        data_tests:
+          - not_null
+          - unique
+      - name: vendor_invoice_id
+        description: "Vendor Invoice Lines.Vendor_Invoice_ID: Parent Vendor Invoices header."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_vendor_invoice')
+                field: vendor_invoice_id
+      - name: item_id
+        description: "Vendor Invoice Lines.Item_ID: Item being transacted."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_item')
+                field: item_id
+  - name: silver_payment
+    description: "Cash paid to a vendor against a vendor invoice. A payment settles a payable."
+    config:
+      tags: [finance]
+      meta:
+        node: payment
+        vertical: finance
+        grain: "one row per payment to a vendor"
+        source_table: "Payments"
+    columns:
+      - name: payment_id
+        data_tests:
+          - not_null
+          - unique
+      - name: vendor_invoice_id
+        description: "Payments.Vendor_Invoice_ID: Vendor invoice being paid."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_vendor_invoice')
+                field: vendor_invoice_id
+      - name: vendor_id
+        description: "Payments.Vendor_ID: Vendor receiving the payment."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_vendor')
+                field: vendor_id
+      - name: company_id
+        description: "Payments.Company_ID: Owning legal entity (multi-company tenancy)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_legal_entity')
+                field: company_id
+  - name: silver_warehouse
+    description: "A place that holds stock, owned by one legal entity."
+    config:
+      tags: [inventory]
+      meta:
+        node: warehouse
+        vertical: inventory
+        grain: "one row per warehouse"
+        source_table: "Warehouses"
+    columns:
+      - name: warehouse_id
+        data_tests:
+          - not_null
+          - unique
+      - name: company_id
+        description: "Warehouses.Company_ID: Owning legal entity (multi-company tenancy)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_legal_entity')
+                field: company_id
+  - name: silver_stock_movement
+    description: "A change in stock: receipt, issue, transfer, adjustment, or return. Positive moves stock in, negative moves it out. Stock moves on shipment and receipt, not when an order is booked. This is the flow that changes the Stock Levels balance."
+    config:
+      tags: [inventory]
+      meta:
+        node: stock_movement
+        vertical: inventory
+        grain: "one row per stock movement"
+        source_table: "Stock Movements"
+    columns:
+      - name: stock_movement_id
+        data_tests:
+          - not_null
+          - unique
+      - name: item_id
+        description: "Stock Movements.Item_ID: Item that moved."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_item')
+                field: item_id
+      - name: warehouse_id
+        description: "Stock Movements.Warehouse_ID: Warehouse involved in the movement."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_warehouse')
+                field: warehouse_id
+      - name: company_id
+        description: "Stock Movements.Company_ID: Owning legal entity (multi-company tenancy)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_legal_entity')
+                field: company_id
+  - name: silver_vendor
+    description: "A supplier, service provider, or contractor that a legal entity buys from."
+    config:
+      tags: [procurement]
+      meta:
+        node: vendor
+        vertical: procurement
+        grain: "one row per vendor"
+        source_table: "Vendors"
+    columns:
+      - name: vendor_id
+        data_tests:
+          - not_null
+          - unique
+      - name: company_id
+        description: "Vendors.Company_ID: Owning legal entity (multi-company tenancy)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_legal_entity')
+                field: company_id
+  - name: silver_purchase_order
+    description: "A commitment to buy from a vendor. The purchase belongs to the entity that buys."
+    config:
+      tags: [procurement]
+      meta:
+        node: purchase_order
+        vertical: procurement
+        grain: "one row per purchase order"
+        source_table: "Purchase Orders"
+    columns:
+      - name: purchase_order_id
+        data_tests:
+          - not_null
+          - unique
+      - name: vendor_id
+        description: "Purchase Orders.Vendor_ID: Vendor the PO is issued to."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_vendor')
+                field: vendor_id
+      - name: company_id
+        description: "Purchase Orders.Company_ID: Owning legal entity (multi-company tenancy)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_legal_entity')
+                field: company_id
+  - name: silver_purchase_order_line
+    description: "One item on a purchase order, with the quantity ordered and the quantity received so far."
+    config:
+      tags: [procurement]
+      meta:
+        node: purchase_order_line
+        vertical: procurement
+        grain: "one row per purchase order line"
+        source_table: "Purchase Order Lines"
+    columns:
+      - name: purchase_order_line_id
+        data_tests:
+          - not_null
+          - unique
+      - name: purchase_order_id
+        description: "Purchase Order Lines.Purchase_Order_ID: Parent Purchase Orders header."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_purchase_order')
+                field: purchase_order_id
+      - name: item_id
+        description: "Purchase Order Lines.Item_ID: Item being transacted."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_item')
+                field: item_id
+  - name: silver_goods_receipt
+    description: "Goods physically received against a purchase order, into a warehouse."
+    config:
+      tags: [procurement]
+      meta:
+        node: goods_receipt
+        vertical: procurement
+        grain: "one row per goods receipt"
+        source_table: "Goods Receipts"
+    columns:
+      - name: goods_receipt_id
+        data_tests:
+          - not_null
+          - unique
+      - name: po_id
+        description: "Goods Receipts.PO_ID: Purchase order this receipt is against."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_purchase_order')
+                field: purchase_order_id
+      - name: vendor_id
+        description: "Goods Receipts.Vendor_ID: Vendor delivering the goods."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_vendor')
+                field: vendor_id
+      - name: warehouse_id
+        description: "Goods Receipts.Warehouse_ID: Warehouse receiving the goods [FK -> Warehouses]."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_warehouse')
+                field: warehouse_id
+  - name: silver_goods_receipt_line
+    description: "One item received against a purchase order line, split into accepted and rejected quantity."
+    config:
+      tags: [procurement]
+      meta:
+        node: goods_receipt_line
+        vertical: procurement
+        grain: "one row per goods receipt line"
+        source_table: "Goods Receipt Lines"
+    columns:
+      - name: goods_receipt_line_id
+        data_tests:
+          - not_null
+          - unique
+      - name: goods_receipt_id
+        description: "Goods Receipt Lines.Goods_Receipt_ID: Parent goods receipt."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_goods_receipt')
+                field: goods_receipt_id
+      - name: purchase_order_line_id
+        description: "Goods Receipt Lines.Purchase_Order_Line_ID: PO line being received."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_purchase_order_line')
+                field: purchase_order_line_id
+      - name: item_id
+        description: "Goods Receipt Lines.Item_ID: Item being transacted."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_item')
+                field: item_id
+  - name: silver_product
+    description: "A manufactured product. It extends an inventory item with its bill of materials and costs."
+    config:
+      tags: [production]
+      meta:
+        node: product
+        vertical: production
+        grain: "one row per product"
+        source_table: "Product Catalog"
+    columns:
+      - name: product_id
+        data_tests:
+          - not_null
+          - unique
+      - name: item_id
+        description: "Product Catalog.Item_ID: The item master row this product extends (1:1, UNIQUE)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_item')
+                field: item_id
+      - name: company_id
+        description: "Product Catalog.Company_ID: Owning legal entity (multi-company tenancy)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_legal_entity')
+                field: company_id
+  - name: silver_production_order
+    description: "An order to make a product. A good is available when production completes it, not when sales promises it."
+    config:
+      tags: [production]
+      meta:
+        node: production_order
+        vertical: production
+        grain: "one row per production order"
+        source_table: "Production Orders"
+    columns:
+      - name: production_order_id
+        data_tests:
+          - not_null
+          - unique
+      - name: product_id
+        description: "Production Orders.Product_ID: Foreign key referencing Product Catalog."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_product')
+                field: product_id
+      - name: company_id
+        description: "Production Orders.Company_ID: Owning legal entity (multi-company tenancy)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_legal_entity')
+                field: company_id
+  - name: silver_work_order
+    description: "Work on the shop floor. The table also holds maintenance work orders; only those with a production order belong to production."
+    config:
+      tags: [production]
+      meta:
+        node: work_order
+        vertical: production
+        grain: "one row per work order"
+        source_table: "Work Orders"
+    columns:
+      - name: work_order_id
+        data_tests:
+          - not_null
+          - unique
+      - name: production_order_id
+        description: "Work Orders.Production_Order_ID: Foreign key referencing Production Orders."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_production_order')
+                field: production_order_id
+  - name: silver_production_log
+    description: "Output and scrap logged against a work order on the shop floor."
+    config:
+      tags: [production]
+      meta:
+        node: production_log
+        vertical: production
+        grain: "one row per production log entry"
+        source_table: "Production Logs"
+    columns:
+      - name: production_log_id
+        data_tests:
+          - not_null
+          - unique
+      - name: work_order_id
+        description: "Production Logs.Work_Order_ID: Foreign key referencing Work Orders."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('silver_work_order')
+                field: work_order_id

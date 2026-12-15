@@ -6,6 +6,7 @@ cubes:
     description: "A customer account that can place a quote or an order. Mastered in Sales."
     meta:
       node: customer
+      vertical: shared
     dimensions:
       - name: customer_key
         sql: "{CUBE}.customer_key"

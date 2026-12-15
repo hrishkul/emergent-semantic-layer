@@ -6,6 +6,7 @@ cubes:
     description: "One item on a customer invoice. Line total is quantity times unit price, less discount, plus tax. Grain: one row per customer invoice line."
     meta:
       node: invoice_line
+      vertical: sales
     joins:
       - name: dim_invoice
         relationship: many_to_one
@@ -30,6 +31,8 @@ cubes:
         sql: "{CUBE}.line_total"
         meta:
           kpi: invoiced_revenue
+          vertical: sales
+          additivity: additive
     dimensions:
       - name: invoice_line_key
         sql: "{CUBE}.invoice_line_key"

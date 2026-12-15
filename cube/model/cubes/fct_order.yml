@@ -6,6 +6,7 @@ cubes:
     description: "A booked commitment to a customer. Final order value exists before an invoice. Grain: one row per sales order."
     meta:
       node: order
+      vertical: shared
     joins:
       - name: dim_customer
         relationship: many_to_one
@@ -24,6 +25,8 @@ cubes:
         sql: "{CUBE}.total_amount"
         meta:
           kpi: booked_value
+          vertical: sales
+          additivity: additive
     dimensions:
       - name: order_key
         sql: "{CUBE}.order_key"

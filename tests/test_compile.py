@@ -7,6 +7,7 @@ from esl.compile import (
     HEADER,
     KPI_PATH,
     ONTOLOGY_PATH,
+    ROOT,
     catalog,
     differences,
     plan_project,
@@ -17,8 +18,11 @@ from esl.kpi import parse_kpi_registry
 from esl.ontology import parse_ontology
 from esl.schema import SchemaError
 
-ONTOLOGY = json.loads(ONTOLOGY_PATH.read_text())
-REGISTRY = json.loads(KPI_PATH.read_text())
+# Version 1, the approved Phase 1 sales slice. The compiler's defaults are version 2.
+ONTOLOGY = json.loads((ROOT / "specs" / "ontology_erp_mtdd.json").read_text())
+REGISTRY = json.loads((ROOT / "specs" / "kpi_registry_erp_mtdd.json").read_text())
+ONTOLOGY_V2 = json.loads(ONTOLOGY_PATH.read_text())
+REGISTRY_V2 = json.loads(KPI_PATH.read_text())
 
 
 def _docs(ontology: dict, registry: dict, drop: tuple[str, str] | None = None) -> dict:
@@ -37,6 +41,8 @@ def _docs(ontology: dict, registry: dict, drop: tuple[str, str] | None = None) -
                 key = "Item_ID"
             if table["source_name"] == "Stock Levels":
                 key = "Stock_Level_ID"
+            if table["source_name"] == "Product Catalog":
+                key = "Product_ID"
             keys[table["source_name"]] = key
             columns.setdefault(table["source_name"], []).append((key, "BIGINT"))
     authoritative = {
@@ -146,3 +152,35 @@ def test_two_edges_to_one_node_get_named_keys() -> None:
     assert "placed_by_customer_key" in names
     assert "ship_to_customer_key" in names
     assert "customer_key" not in names
+
+
+def test_version_2_compiles_every_vertical_with_owner_tags() -> None:
+    plan = _plan(ONTOLOGY_V2, REGISTRY_V2)
+    assert len(plan.tables) == 24
+    assert len(plan.facts) == 14
+    files = render(plan)
+    silver = files["models/silver/schema.yml"]
+    assert "  - name: silver_payment\n" in silver
+    assert "      tags: [finance]\n      meta:\n        node: payment" in silver
+    assert "      tags: [shared]\n      meta:\n        node: customer" in silver
+    gold = files["models/gold/schema.yml"]
+    assert "  - name: fct_stock\n" in gold
+    assert "      tags: [inventory, shared]" in gold  # stock is shared; stock_on_hand is inventory
+    assert files["tests/reconcile_cash_collected.sql"].splitlines()[1] == (
+        "{{ config(tags=['finance']) }}"
+    )
+    owners = json.loads(files["esl_compile.json"])["owners"]
+    assert owners["production_log"] == "production"
+    assert owners["invoice"] == "shared"
+    receipt = {key.name: key.expression for key in plan.facts["receipt"].keys}
+    assert receipt["invoice_key"] == "f.customer_invoice_id"
+    assert receipt["order_key"] == "j_receipt_settles.order_id"  # through the invoice it settles
+    assert "customer_key" in receipt and receipt["customer_key"] == "f.customer_id"
+
+
+def test_a_kpi_named_like_a_column_of_its_table_is_refused() -> None:
+    registry = json.loads(json.dumps(REGISTRY_V2))
+    kpi = next(k for k in registry["kpis"] if k["id"] == "units_completed")
+    kpi["id"] = "completed_quantity"
+    with pytest.raises(SchemaError, match="same name"):
+        _plan(ONTOLOGY_V2, registry)

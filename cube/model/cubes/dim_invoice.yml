@@ -6,6 +6,7 @@ cubes:
     description: "External invoiced revenue. Customer Invoices is the authoritative accounts-receivable document. The Sales Invoices table duplicates it."
     meta:
       node: invoice
+      vertical: shared
     dimensions:
       - name: invoice_key
         sql: "{CUBE}.invoice_key"

@@ -114,3 +114,19 @@ def test_superset_charts_an_approved_measure_by_its_date() -> None:
     assert query["columns"][0]["timeGrain"] == "P1M"
     with pytest.raises(SystemExit, match="not an approved measure"):
         chart_spec(manifest, "total_amount")
+
+
+def test_superset_will_not_chart_a_balance_over_time() -> None:
+    manifest = {
+        "cubes": [
+            {
+                "name": "fct_stock",
+                "measures": [
+                    {"name": "stock_on_hand", "title": "Stock on hand", "additivity": "snapshot"}
+                ],
+                "dimensions": [{"name": "last_count_date", "type": "time"}],
+            }
+        ]
+    }
+    with pytest.raises(SystemExit, match="balance"):
+        chart_spec(manifest, "stock_on_hand")

@@ -2,7 +2,7 @@
 
 Agents propose an ontology, a KPI registry, and a Cube manifest. Deterministic pipelines compile those into a warehouse. A person approves every proposal until there is calibration data.
 
-Phase 0 built the control plane: a versioned artifact store, a review queue, tracing, and the debate specification. Phase 1 milestones are in [plan/PHASE_1.md](plan/PHASE_1.md).
+Phase 0 built the control plane: a versioned artifact store, a review queue, tracing, and the debate specification. Phase 1 milestones are in [plan/PHASE_1.md](plan/PHASE_1.md). Phase 2, every vertical materialized, is in [plan/PHASE_2.md](plan/PHASE_2.md).
 
 ## Decisions
 
@@ -111,6 +111,20 @@ The same build on DuckDB, as CI runs it:
 ```bash
 cd dbt && ESL_DBT_TARGET=duckdb ../.venv-dbt/bin/dbt build --profiles-dir .
 ```
+
+## Specs for review
+
+The checked-in ontology and KPI registry are proposed like any other artifact. The newest approved version becomes the parent:
+
+```bash
+ESL_API_URL=http://127.0.0.1:8091 .venv/bin/python -m esl.propose ontology specs/ontology_erp_mtdd_v2.json
+```
+
+```bash
+ESL_API_URL=http://127.0.0.1:8091 .venv/bin/python -m esl.propose kpi_registry specs/kpi_registry_erp_mtdd_v2.json
+```
+
+One vertical of the dbt project builds on its own, with what it reads from: `dbt build -s +tag:finance`.
 
 ## Serving: Cube and Superset
 
