@@ -3,8 +3,9 @@ name: deploy
 # Builds the five images, pushes them to Artifact Registry tagged with the
 # commit, and moves esl-vm's image tag. The VM pulls and restarts within a
 # minute and reports the tag back as a guest attribute, which this waits for.
-# Runs after ci passes on main, or by hand. Needs the repository variables
-# that `terraform output github_variables` prints.
+# Runs after ci passes on main, or by hand on main. Needs the repository
+# variables that `terraform output github_variables` prints (see SETUP.md).
+# Sign-in is Workload Identity Federation: no key is stored anywhere.
 
 on:
   workflow_run:
@@ -24,23 +25,25 @@ concurrency:
 jobs:
   deploy:
     if: >-
-      vars.GCP_DEPLOYER_SERVICE_ACCOUNT != '' &&
-      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+      vars.GCP_WIF_PROVIDER != '' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      REGISTRY: ${{ vars.GCP_ARTIFACT_REGISTRY }}
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_AR_REPOSITORY }}
       TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
-      VM: ${{ vars.GCP_VM }}
+      VM: ${{ vars.ESL_VM_NAME }}
       ZONE: ${{ vars.GCP_ZONE }}
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
       - uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
       - uses: google-github-actions/setup-gcloud@v2
       - run: gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
       - name: Build and push images
@@ -56,12 +59,14 @@ jobs:
           build esl-cube deploy/cube/Dockerfile .
           build esl-superset deploy/superset/Dockerfile deploy/superset
       - name: Point esl-vm at the new tag
-        run: gcloud compute instances add-metadata "$VM" --zone "$ZONE" --metadata "esl-image-tag=$TAG"
+        run: |
+          gcloud compute instances add-metadata "$VM" --project "$PROJECT" --zone "$ZONE" \
+            --metadata "esl-image-tag=$TAG"
       - name: Wait for esl-vm to report the tag
         run: |
           for i in $(seq 1 40); do
-            deployed=$(gcloud compute instances get-guest-attributes "$VM" --zone "$ZONE" \
-              --query-path=esl/deployed-tag --format='value(value)' 2>/dev/null || true)
+            deployed=$(gcloud compute instances get-guest-attributes "$VM" --project "$PROJECT" \
+              --zone "$ZONE" --query-path=esl/deployed-tag --format='value(value)' 2>/dev/null || true)
             if [ "$deployed" = "$TAG" ]; then
               echo "esl-vm is running $TAG"
               exit 0

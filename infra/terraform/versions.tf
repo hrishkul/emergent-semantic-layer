@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.7" # import blocks with for_each
 
   required_providers {
     google = {

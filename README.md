@@ -13,6 +13,7 @@ Phase 0 built the control plane: a versioned artifact store, a review queue, tra
 - The debate framework is locked in [plan/DEBATE_FRAMEWORK.md](plan/DEBATE_FRAMEWORK.md), from the taxonomy in [arXiv:2607.26212](https://arxiv.org/html/2607.26212v1). The document is [specs/ontology_debate.json](specs/ontology_debate.json).
 - The debate model is Gemma 4 26B A4B IT on Vertex AI MaaS, `google/gemma-4-26b-a4b-it-maas`, one model for every role. See [plan/DECISIONS.md](plan/DECISIONS.md).
 - The service map and console steps are in [plan/CLOUD.md](plan/CLOUD.md).
+- Terraform builds the Google Cloud deployment, then GitHub Actions deploys it with no stored key. See [SETUP.md](SETUP.md).
 
 The project license is the MIT license in the GitHub repository `hrishkul/emergent-semantic-layer`. That repository currently holds the license only.
 
@@ -23,7 +24,6 @@ Postgres 16 with the pgvector extension (`pgvector/pgvector:pg16` in Compose), t
 ```bash
 python -m venv .venv
 .venv/bin/pip install -e ".[dev]"
-export DATABASE_URL=postgresql://esl:esl@127.0.0.1:5432/esl
 .venv/bin/python -m esl.migrate
 .venv/bin/uvicorn esl.app:app --host 127.0.0.1 --port 8091
 ```
@@ -180,27 +180,7 @@ Score the adversarial and benign question sets (add `--no-cube` to check the gua
 
 ## Deploy to Google Cloud
 
-Once per project (needs `gcloud auth login` as a project owner):
-
-```bash
-infra/bootstrap.sh <project-id>
-```
-
-```bash
-cd infra/terraform && cp terraform.tfvars.example terraform.tfvars
-```
-
-Edit `terraform.tfvars`, then:
-
-```bash
-terraform init -backend-config="bucket=<project-id>-tfstate"
-```
-
-```bash
-terraform apply
-```
-
-`terraform output github_variables` prints the repository variables the `deploy` and `eval` workflows read. Set them under Settings, Secrets and variables, Actions, Variables. The next green `ci` run on `main` deploys. Reach the services through IAP; `terraform output tunnel_commands` prints one command per service.
+Terraform builds it and GitHub Actions deploys it. The steps, including moving from the earlier `scripts/gcp_setup.py`, are in [SETUP.md](SETUP.md).
 
 Build silver and gold on the VM:
 

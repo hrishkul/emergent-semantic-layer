@@ -55,3 +55,26 @@ variable "image_tag" {
   type        = string
   default     = "latest"
 }
+
+variable "adopt_gcp_setup" {
+  description = "true when scripts/gcp_setup.py already ran in this project: Terraform imports the runtime and deployer accounts, the GitHub pool and provider, and the esl repository instead of creating them."
+  type        = bool
+  default     = false
+}
+
+variable "adopt_bucket" {
+  description = "true when bucket_name already exists: Terraform imports it instead of creating it."
+  type        = bool
+  default     = false
+}
+
+variable "adopt_datasets" {
+  description = "Layers whose BigQuery dataset already exists, e.g. [\"bronze\"] after milestone 1 or [\"bronze\", \"silver\", \"gold\"] after a dbt build."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for layer in var.adopt_datasets : contains(["bronze", "silver", "gold"], layer)])
+    error_message = "adopt_datasets holds bronze, silver, or gold."
+  }
+}

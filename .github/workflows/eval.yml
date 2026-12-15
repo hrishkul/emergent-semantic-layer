@@ -1,7 +1,7 @@
 name: eval
 
-# Live debate evals on Gemma. Runs only when the repository variables for
-# Workload Identity Federation are set. The batch is uploaded as an artifact;
+# Live debate evals on Gemma. Runs only when the repository variables from
+# `terraform output github_variables` are set. The batch is uploaded as an artifact;
 # commit it under evals/runs/ to make it the batch the ci workflow gates on.
 
 on:
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   live:
-    if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+    if: vars.GCP_WIF_PROVIDER != '' && vars.GCP_EVAL_SA != ''
     runs-on: ubuntu-latest
     timeout-minutes: 75
     services:
@@ -38,7 +38,7 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://esl:esl@127.0.0.1:5432/esl
-      BQ_PROJECT: ${{ vars.GCP_PROJECT }}
+      BQ_PROJECT: ${{ vars.GCP_PROJECT_ID }}
       BQ_DATASET: bronze_erp_mtdd
       BQ_LOCATION: us-central1
       ESL_DEBATE_QUIET: "1"
@@ -53,8 +53,8 @@ jobs:
           cache: pip
       - uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_EVAL_SA }}
       - run: pip install -e ".[pipeline,debate,index]"
       - run: python -m esl.migrate
       - name: Index the schema workbook for search_documents

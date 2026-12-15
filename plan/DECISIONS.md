@@ -73,6 +73,7 @@ The build now mirrors a production data platform on Google Cloud. This section s
 | Compute Engine machine size | `e2-standard-2` (2 vCPU, 8 GB), a Terraform variable. `e2-standard-4` if Langfuse runs on the VM too. | Postgres, the API, Cube, Superset, and the MCP server fit in 8 GB. Langfuse stays in local Compose. |
 | Deploys | The VM pulls. CI sets one metadata key; a timer on the VM starts the images it names and reports back. | No SSH from CI and no inbound access for deploys. The deployer account can change that one instance only. |
 | Access | IAP tunnels only, by default. No public service ports, no NAT gateway. | People reach Superset, Cube, the API, and the MCP server with `gcloud compute start-iap-tunnel`. The MCP server has no auth of its own, so it must not be opened with `ingress_cidrs`. |
+| gcp_setup.py | Terraform owns the infrastructure. The script keeps writing `.env` and now writes `terraform.tfvars`; it no longer calls `gcloud`. | Its pieces are adopted by import where Terraform keeps them. Its `e2-micro` VM, firewall rule, two custom roles, and HMAC secret are deleted by hand after the cutover (SETUP.md). |
 | Terraform state | A private, versioned bucket per project, made by `infra/bootstrap.sh`. | Generated secrets are in state, so the state bucket is as sensitive as Secret Manager. |
 
 ## Still open, and when it gets closed

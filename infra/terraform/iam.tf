@@ -1,6 +1,7 @@
 # The VM: runs the control plane, Cube, Superset, the MCP server, dbt, and Dagster jobs.
+# Named as scripts/gcp_setup.py named it, so an existing account is adopted (imports.tf).
 resource "google_service_account" "vm" {
-  account_id   = "esl-vm"
+  account_id   = "esl-runtime"
   display_name = "ESL VM runtime"
 }
 
@@ -107,7 +108,7 @@ resource "google_iam_workload_identity_pool" "github" {
 
 resource "google_iam_workload_identity_pool_provider" "github" {
   workload_identity_pool_id          = google_iam_workload_identity_pool.github.workload_identity_pool_id
-  workload_identity_pool_provider_id = "github-oidc"
+  workload_identity_pool_provider_id = "esl-github"
   display_name                       = "GitHub OIDC"
   attribute_mapping = {
     "google.subject"       = "assertion.sub"

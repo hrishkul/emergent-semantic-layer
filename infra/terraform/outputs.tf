@@ -1,14 +1,15 @@
 output "github_variables" {
   description = "Repository variables for the deploy and eval workflows."
+  # The names scripts/gcp_setup.py used, so variables set from it stay valid.
   value = {
-    GCP_PROJECT                    = var.project_id
-    GCP_REGION                     = var.region
-    GCP_ZONE                       = var.zone
-    GCP_WORKLOAD_IDENTITY_PROVIDER = google_iam_workload_identity_pool_provider.github.name
-    GCP_SERVICE_ACCOUNT            = google_service_account.eval.email
-    GCP_DEPLOYER_SERVICE_ACCOUNT   = google_service_account.deployer.email
-    GCP_ARTIFACT_REGISTRY          = local.registry
-    GCP_VM                         = google_compute_instance.esl.name
+    GCP_PROJECT_ID    = var.project_id
+    GCP_REGION        = var.region
+    GCP_ZONE          = var.zone
+    GCP_WIF_PROVIDER  = google_iam_workload_identity_pool_provider.github.name
+    GCP_DEPLOY_SA     = google_service_account.deployer.email
+    GCP_EVAL_SA       = google_service_account.eval.email
+    GCP_AR_REPOSITORY = google_artifact_registry_repository.images.repository_id
+    ESL_VM_NAME       = google_compute_instance.esl.name
   }
 }
 

@@ -16,9 +16,10 @@ locals {
   service_ports = ["8091", "8088", "4000", "15432", "8765"]
 }
 
+# Not "esl-allow-iap": scripts/gcp_setup.py made a rule by that name on the default network.
 # Identity-Aware Proxy tunnels: SSH and the service ports, for people with IAP access.
 resource "google_compute_firewall" "iap" {
-  name          = "esl-allow-iap"
+  name          = "esl-vm-allow-iap"
   network       = google_compute_network.esl.id
   direction     = "INGRESS"
   source_ranges = ["35.235.240.0/20"]
@@ -33,7 +34,7 @@ resource "google_compute_firewall" "iap" {
 # Off unless ingress_cidrs is set.
 resource "google_compute_firewall" "direct" {
   count         = length(var.ingress_cidrs) > 0 ? 1 : 0
-  name          = "esl-allow-direct"
+  name          = "esl-vm-allow-direct"
   network       = google_compute_network.esl.id
   direction     = "INGRESS"
   source_ranges = var.ingress_cidrs
