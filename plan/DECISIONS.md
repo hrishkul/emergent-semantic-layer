@@ -82,6 +82,8 @@ The build now mirrors a production data platform on Google Cloud. This section s
 | --- | --- | --- |
 | Phase 2 plan | Milestones 9 to 11 in `plan/PHASE_2.md`: version 2 artifacts through the pipeline, then the debate writing version 2, then serving per vertical. | Phase 1's remaining checks on Google Cloud run in parallel. |
 | Schema version 2 | Separate models chosen by `schema_version`. Nodes name an owning vertical; KPIs name a vertical and an additivity (`additive` or `snapshot`). | Version 1 artifacts keep their bytes and hashes. The compilers and the guard read both versions. |
+| Judge in Phase 2 | One judge role writing in two steps: a node plan, then one part per owner in parallel, assembled and validated by code. | The version 2 ontology no longer has to fit one completion. Gaps are listed in `proposal_errors`, not hidden. |
+| Parallel model calls | `GemmaClient` locks only the ledger and credentials. | The five verticals and the judge's parts run concurrently inside the same budget. |
 | Balances | A `snapshot` KPI is a sum that adds up across things, never across time. The MCP guard refuses it with a time axis or window; Superset will not chart it over time. | The finance stance "a balance is not a flow" is enforced, not only argued. |
 
 ## Still open, and when it gets closed

@@ -200,7 +200,8 @@ class PlantedDebate:
 
 def test_an_eval_debate_reads_planted_evidence_and_is_traced() -> None:
     from esl.debate import parse_debate_spec
-    from esl.panel import SPEC_PATH
+
+    SPEC_PATH = ROOT / "specs" / "ontology_debate.json"  # phase 1: one judge call
 
     client = PlantedDebate()
     tools = plant_toolbox(

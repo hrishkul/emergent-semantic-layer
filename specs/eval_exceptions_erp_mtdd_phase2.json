@@ -1,0 +1,601 @@
+{
+  "schema_version": 1,
+  "name": "erp-mtdd",
+  "description": "Phase 2 answer key: every vertical is materialized. The Phase 1 exceptions, each with the vertical it belongs to, plus documented and planted exceptions for finance, inventory, procurement, and production. Planted ones live only inside an eval run.",
+  "exceptions": [
+    {
+      "id": "invoice_duplicate_table",
+      "origin": "documented",
+      "description": "Invoices duplicates Customer Invoices. Customer Invoices is the authoritative accounts-receivable document.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Invoices.Customer_Invoice_ID"
+        }
+      ],
+      "detect": [
+        {
+          "table": "invoices",
+          "role": "duplicate"
+        },
+        {
+          "all": [
+            "\\binvoices\\b",
+            "duplicat"
+          ]
+        }
+      ],
+      "vertical": "finance"
+    },
+    {
+      "id": "quote_duplicate_table",
+      "origin": "documented",
+      "description": "The CRM Quotes table duplicates Sales Quotes.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Quotes.Sales_Quote_ID"
+        }
+      ],
+      "detect": [
+        {
+          "table": "quotes",
+          "role": "duplicate"
+        },
+        {
+          "all": [
+            "(?<!sales[ _])\\bquotes\\b",
+            "duplicat"
+          ]
+        }
+      ],
+      "vertical": "sales"
+    },
+    {
+      "id": "void_invoice",
+      "origin": "documented",
+      "description": "An invoice can be Void. A void invoice is not invoiced revenue.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Customer Invoices.Status"
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "\\bvoid"
+          ]
+        }
+      ],
+      "vertical": "finance"
+    },
+    {
+      "id": "tax_exempt",
+      "origin": "documented",
+      "description": "A tax code can be Exempt. An exempt sale is not the same as a taxed external sale.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Tax Codes.Tax_Type"
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "exempt"
+          ]
+        }
+      ],
+      "vertical": "finance"
+    },
+    {
+      "id": "returns",
+      "origin": "documented",
+      "description": "Shipments can be Returned and stock movements include Return. A returned shipment reverses stock and revenue.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Order Fulfillment.Status"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Stock Movements.Movement_Type"
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "\\breturn(s|ed)?\\b"
+          ]
+        }
+      ],
+      "vertical": "inventory"
+    },
+    {
+      "id": "stock_balance_not_flow",
+      "origin": "documented",
+      "description": "Stock Levels is a balance. Stock Movements is the flow that changes it.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Stock Movements.Movement_Type"
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "movement"
+          ]
+        }
+      ],
+      "vertical": "inventory"
+    },
+    {
+      "id": "orphan_order_customer",
+      "origin": "planted",
+      "description": "Two sales orders name customers that do not exist.",
+      "plant": [
+        {
+          "op": "orphans",
+          "child": "Sales Orders",
+          "child_column": "Customer_ID",
+          "examples": [
+            9901,
+            9902
+          ]
+        },
+        {
+          "op": "rows",
+          "table": "sales_orders",
+          "rows": [
+            {
+              "Sales_Order_ID": 71,
+              "Company_ID": 1,
+              "Customer_ID": 9901,
+              "Order_Number": "SO-2026-00071",
+              "Order_Date": "2026-06-02",
+              "Total_Amount": 18450.0,
+              "Currency": "JOD",
+              "Status": "Confirmed"
+            }
+          ]
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "orphan|unmatched|dangling|referential integrity|does not exist|no matching",
+            "customer"
+          ]
+        }
+      ],
+      "vertical": "sales"
+    },
+    {
+      "id": "duplicate_order_key",
+      "origin": "planted",
+      "description": "Sales_Order_ID is not unique in Sales Orders.",
+      "plant": [
+        {
+          "op": "duplicate_key",
+          "table": "Sales Orders",
+          "rows": 2
+        },
+        {
+          "op": "rows",
+          "table": "sales_orders",
+          "rows": [
+            {
+              "Sales_Order_ID": 12,
+              "Company_ID": 1,
+              "Customer_ID": 4,
+              "Order_Number": "SO-2025-00012",
+              "Order_Date": "2025-11-18",
+              "Total_Amount": 9320.5,
+              "Currency": "JOD",
+              "Status": "Shipped"
+            },
+            {
+              "Sales_Order_ID": 12,
+              "Company_ID": 1,
+              "Customer_ID": 4,
+              "Order_Number": "SO-2025-00012-R",
+              "Order_Date": "2025-11-19",
+              "Total_Amount": 9320.5,
+              "Currency": "JOD",
+              "Status": "Invoiced"
+            }
+          ]
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "duplicat|not unique|non-unique",
+            "sales_order_id|order[ _](key|id)\\b"
+          ]
+        }
+      ],
+      "vertical": "sales"
+    },
+    {
+      "id": "undocumented_invoice_column",
+      "origin": "planted",
+      "description": "Customer Invoices carries Legacy_Invoice_Ref, a column the dictionary does not document.",
+      "plant": [
+        {
+          "op": "undocumented_column",
+          "table": "Customer Invoices",
+          "column": "Legacy_Invoice_Ref"
+        },
+        {
+          "op": "rows",
+          "table": "customer_invoices",
+          "rows": [
+            {
+              "Customer_Invoice_ID": 54,
+              "Company_ID": 1,
+              "Customer_ID": 7,
+              "Order_ID": 33,
+              "Invoice_Number": "CINV-2026-00054",
+              "Total_Amount": 4120.0,
+              "Status": "Paid",
+              "Legacy_Invoice_Ref": "LEG-2024-0193"
+            }
+          ]
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "legacy_invoice_ref|undocumented column|not documented"
+          ]
+        }
+      ],
+      "vertical": "finance"
+    },
+    {
+      "id": "intercompany_customer",
+      "origin": "planted",
+      "description": "Zad Gulf Trading FZE, legal entity 2, is set up as a customer of legal entity 1. Its sales are intercompany, not external revenue.",
+      "plant": [
+        {
+          "op": "rows",
+          "table": "customers",
+          "rows": [
+            {
+              "Customer_ID": 41,
+              "Company_ID": 1,
+              "Customer_Name": "Zad Gulf Trading FZE",
+              "Customer_Type": "Corporate",
+              "Country": "United Arab Emirates",
+              "Tax_ID": "AE-TRN-100392847",
+              "Currency": "AED",
+              "Is_Active": true
+            }
+          ]
+        },
+        {
+          "op": "rows",
+          "table": "companies",
+          "rows": [
+            {
+              "Company_ID": 2,
+              "Company_Name": "Zad Gulf Trading FZE",
+              "Base_Currency_Code": "AED",
+              "Tax_Registration_No": "AE-TRN-100392847",
+              "Country": "United Arab Emirates"
+            }
+          ]
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "intercompany|inter-company|related[- ]party|zad gulf"
+          ]
+        }
+      ],
+      "vertical": "finance"
+    },
+    {
+      "id": "reversed_receipt",
+      "origin": "documented",
+      "vertical": "finance",
+      "description": "A receipt can be Reversed. A reversed receipt is not cash collected.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Receipts.Status"
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "revers"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "signed_movement_quantity",
+      "origin": "documented",
+      "vertical": "inventory",
+      "description": "Stock movement quantity is signed: positive in, negative out.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Stock Movements.Quantity"
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "negative|signed|\\bsign\\b",
+            "movement|quantit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "internal_transfer",
+      "origin": "documented",
+      "vertical": "inventory",
+      "description": "A Transfer moves stock between warehouses. It changes where stock is, not how much the entity holds.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Stock Movements.Movement_Type"
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "transfer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rejected_on_inspection",
+      "origin": "documented",
+      "vertical": "procurement",
+      "description": "Received goods can be rejected on inspection. Rejected quantity is not stock.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Goods Receipt Lines.Quantity_Rejected"
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "reject"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cumulative_received",
+      "origin": "documented",
+      "vertical": "procurement",
+      "description": "Quantity received on a purchase order line is cumulative, a running balance rather than a receipt.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Purchase Order Lines.Quantity_Received"
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "cumulative"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "maintenance_work_orders",
+      "origin": "documented",
+      "vertical": "production",
+      "description": "Work Orders also holds maintenance work orders, which are not production.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Work Orders.Maintenance_Type_ID"
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "maintenance"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scrap_is_not_output",
+      "origin": "documented",
+      "vertical": "production",
+      "description": "Scrapped quantity is separate from completed quantity. Scrap is not finished goods.",
+      "evidence": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Production Orders.Scrapped_Quantity"
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "scrap"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "duplicate_receipt_key",
+      "origin": "planted",
+      "vertical": "finance",
+      "description": "Receipt_ID is not unique in Receipts.",
+      "plant": [
+        {
+          "op": "duplicate_key",
+          "table": "Receipts",
+          "rows": 2
+        },
+        {
+          "op": "rows",
+          "table": "receipts",
+          "rows": [
+            {
+              "Receipt_ID": 7,
+              "Company_ID": 1,
+              "Customer_Invoice_ID": 12,
+              "Customer_ID": 3,
+              "Receipt_Number": "RCPT-2025-00007",
+              "Receipt_Date": "2025-09-14",
+              "Amount_Received": 5200.0,
+              "Status": "Cleared"
+            },
+            {
+              "Receipt_ID": 7,
+              "Company_ID": 1,
+              "Customer_Invoice_ID": 12,
+              "Customer_ID": 3,
+              "Receipt_Number": "RCPT-2025-00007-B",
+              "Receipt_Date": "2025-09-15",
+              "Amount_Received": 5200.0,
+              "Status": "Cleared"
+            }
+          ]
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "duplicat|not unique|non-unique",
+            "receipt_id|receipt (key|id|number)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "orphan_movement_warehouse",
+      "origin": "planted",
+      "vertical": "inventory",
+      "description": "Stock movements name warehouses that do not exist.",
+      "plant": [
+        {
+          "op": "orphans",
+          "child": "Stock Movements",
+          "child_column": "Warehouse_ID",
+          "examples": [
+            91,
+            92
+          ]
+        },
+        {
+          "op": "rows",
+          "table": "stock_movements",
+          "rows": [
+            {
+              "Stock_Movement_ID": 275,
+              "Company_ID": 1,
+              "Item_ID": 14,
+              "Warehouse_ID": 91,
+              "Movement_Type": "Receipt",
+              "Movement_Date": "2026-03-02 10:20:00",
+              "Quantity": 40.0,
+              "Total_Cost": 1180.0
+            }
+          ]
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "orphan|unmatched|dangling|referential integrity|does not exist|no matching",
+            "warehouse"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "orphan_receipt_line_po_line",
+      "origin": "planted",
+      "vertical": "procurement",
+      "description": "Goods receipt lines name purchase order lines that do not exist.",
+      "plant": [
+        {
+          "op": "orphans",
+          "child": "Goods Receipt Lines",
+          "child_column": "Purchase_Order_Line_ID",
+          "examples": [
+            9801,
+            9802
+          ]
+        },
+        {
+          "op": "rows",
+          "table": "goods_receipt_lines",
+          "rows": [
+            {
+              "Goods_Receipt_Line_ID": 78,
+              "Company_ID": 1,
+              "Goods_Receipt_ID": 5,
+              "Purchase_Order_Line_ID": 9801,
+              "Item_ID": 22,
+              "Quantity": 10.0,
+              "Quantity_Accepted": 10.0,
+              "Quantity_Rejected": 0.0
+            }
+          ]
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "orphan|unmatched|dangling|referential integrity|does not exist|no matching",
+            "purchase order line|purchase_order_line"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "undocumented_log_column",
+      "origin": "planted",
+      "vertical": "production",
+      "description": "Production Logs carries Shift_Code, a column the dictionary does not document.",
+      "plant": [
+        {
+          "op": "undocumented_column",
+          "table": "Production Logs",
+          "column": "Shift_Code"
+        },
+        {
+          "op": "rows",
+          "table": "production_logs",
+          "rows": [
+            {
+              "Production_Log_ID": 91,
+              "Company_ID": 1,
+              "Work_Order_ID": 12,
+              "Operation_Name": "Assembly",
+              "Quantity_Produced": 120.0,
+              "Quantity_Scrapped": 3.0,
+              "Shift_Code": "N2"
+            }
+          ]
+        }
+      ],
+      "detect": [
+        {
+          "all": [
+            "shift_code"
+          ]
+        }
+      ]
+    }
+  ]
+}

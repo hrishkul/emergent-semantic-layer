@@ -40,6 +40,19 @@ class Materialization(BaseModel):
     shared_foundation: Literal[True]
 
 
+class MaterializationV2(BaseModel):
+    """Phase 2: every vertical is materialized. A separate model, so a Phase 1 spec
+    keeps the bytes it was approved as."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    phase: Literal[2]
+    slices: list[Literal["sales", "finance", "inventory", "procurement", "production"]] = Field(
+        min_length=1
+    )
+    shared_foundation: Literal[True]
+
+
 class Participants(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -126,7 +139,7 @@ class DebateSpec(BaseModel):
     schema_version: Literal[1]
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")
     scope: Literal["cross_vertical"]
-    materialization: Materialization
+    materialization: Materialization | MaterializationV2
     paper: str = Field(min_length=10)
     participants: Participants
     interaction: Interaction
@@ -162,7 +175,11 @@ def enforce_framework(spec: DebateSpec) -> None:
     interaction = spec.interaction
     if spec.scope != "cross_vertical":
         errors.append("the debate is cross-vertical")
-    if spec.materialization.slice != "sales" or not spec.materialization.shared_foundation:
+    materialization = spec.materialization
+    if isinstance(materialization, MaterializationV2):
+        if sorted(materialization.slices) != sorted(VERTICALS):
+            errors.append("phase 2 materializes every vertical, each once")
+    elif materialization.slice != "sales" or not materialization.shared_foundation:
         errors.append("phase 1 materializes sales plus shared foundation")
     if participants.model.family != "open-weight":
         errors.append("model family must be open-weight")

@@ -12,6 +12,7 @@ on that trace. With no Langfuse keys, nothing is exported and nothing fails.
 import base64
 import json
 import os
+import re
 import urllib.request
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -140,9 +141,14 @@ class TracedClient:
 
 def debate_role(messages: list[dict]) -> str:
     system = str(messages[0].get("content") or "") if messages else ""
+    if "You are the judge. You plan" in system:
+        return "judge_plan"
+    part = re.search(r"writing the part of the ontology proposal for the (\w+)", system)
+    if part:
+        return f"judge_{'shared' if part.group(1) == 'shared' else part.group(1)}"
     if "You are the judge" in system:
         return "judge"
-    if "previous ontology JSON was rejected" in system:
+    if "JSON was rejected" in system:
         return "judge_repair"
     if "Write a short digest" in system:
         return "summarizer"

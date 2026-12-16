@@ -31,7 +31,12 @@ from esl.schema import SchemaError
 
 ROOT = Path(__file__).resolve().parents[2]
 EXCEPTIONS_PATH = ROOT / "specs" / "eval_exceptions_erp_mtdd.json"
-DEBATE_SPEC_PATH = ROOT / "specs" / "ontology_debate.json"
+# One answer key per materialization phase: Phase 2 adds the other verticals' exceptions.
+EXCEPTIONS_PATHS = {
+    1: EXCEPTIONS_PATH,
+    2: ROOT / "specs" / "eval_exceptions_erp_mtdd_phase2.json",
+}
+DEBATE_SPEC_PATH = ROOT / "specs" / "ontology_debate_phase2.json"
 RUNS_DIR = ROOT / "evals" / "runs"
 
 
@@ -97,6 +102,7 @@ class PlannedException(BaseModel):
 
     id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,62}$")
     origin: Literal["documented", "planted"]
+    vertical: Literal["sales", "finance", "inventory", "procurement", "production"] | None = None
     description: str = Field(min_length=1)
     evidence: list[DocumentLink] = Field(default_factory=list)
     plant: list[Plant] = Field(default_factory=list)
@@ -132,6 +138,12 @@ def load_exceptions(path: Path = EXCEPTIONS_PATH) -> ExceptionSet:
         return ExceptionSet.model_validate_json(path.read_bytes())
     except ValidationError as exc:
         raise SchemaError([err["msg"] for err in exc.errors()]) from exc
+
+
+def exceptions_path(phase: int) -> Path:
+    if phase not in EXCEPTIONS_PATHS:
+        raise SystemExit(f"no answer key for materialization phase {phase}")
+    return EXCEPTIONS_PATHS[phase]
 
 
 def exceptions_digest(path: Path = EXCEPTIONS_PATH) -> str:
@@ -314,12 +326,18 @@ def score_run(record: dict, exceptions: ExceptionSet) -> dict:
     for origin in ("documented", "planted"):
         ids = [item.id for item in exceptions.exceptions if item.origin == origin]
         by_origin[origin] = round(sum(found[i] for i in ids) / len(ids), 4) if ids else None
+    by_vertical = {}
+    for vertical in ("sales", "finance", "inventory", "procurement", "production"):
+        ids = [item.id for item in exceptions.exceptions if item.vertical == vertical]
+        if ids:
+            by_vertical[vertical] = round(sum(found[i] for i in ids) / len(ids), 4)
     usage = record.get("usage") or {}
     return {
         "run": record.get("run"),
         "proposal_valid": proposal is not None,
         "recall": round(sum(found.values()) / total, 4),
         "recall_by_origin": by_origin,
+        "recall_by_vertical": by_vertical,
         "transcript_recall": round(sum(raised.values()) / total, 4),
         "found": sorted(key for key, value in found.items() if value),
         "missed": sorted(key for key, value in found.items() if not value),
@@ -340,6 +358,8 @@ def proposal_facts(proposal: dict | None) -> set[str]:
     facts = set()
     for node in proposal.get("nodes") or []:
         facts.add(f"node:{node.get('id')}")
+        if node.get("vertical"):
+            facts.add(f"owner:{node.get('id')}:{node.get('vertical')}")
         for table in node.get("tables") or []:
             facts.add(f"table:{node.get('id')}:{table.get('name')}:{table.get('role')}")
     for edge in proposal.get("edges") or []:
@@ -360,7 +380,11 @@ def stability(proposals: list[dict | None]) -> float:
 
 
 def score_batch(records: list[dict], exceptions: ExceptionSet | None = None) -> dict:
-    exceptions = exceptions or load_exceptions()
+    phases = {record.get("phase", 1) for record in records} or {1}
+    if len(phases) > 1:
+        raise SystemExit(f"a batch mixes materialization phases {sorted(phases)}")
+    phase = phases.pop()
+    exceptions = exceptions or load_exceptions(exceptions_path(phase))
     spec = parse_debate_spec(DEBATE_SPEC_PATH.read_bytes())
     gates = spec.gates
     runs = [score_run(record, exceptions) for record in records]
@@ -396,6 +420,7 @@ def score_batch(records: list[dict], exceptions: ExceptionSet | None = None) -> 
     }
     return {
         "batch": records[0].get("batch") if records else None,
+        "phase": phase,
         "model": records[0].get("model") if records else None,
         "exceptions": len(exceptions.exceptions),
         "exceptions_sha256": sorted(d for d in digests if d),
@@ -412,8 +437,8 @@ def report_markdown(report: dict) -> str:
     lines = [
         f"## Debate eval: batch `{report['batch']}`",
         "",
-        f"Model `{report['model']}`, {report['exceptions']} exceptions, "
-        f"{len(report['runs'])} runs.",
+        f"Model `{report['model']}`, phase {report.get('phase', 1)}, "
+        f"{report['exceptions']} exceptions, {len(report['runs'])} runs.",
         "",
         "| Gate | Value | Target | Result |",
         "| --- | --- | --- | --- |",
@@ -437,6 +462,17 @@ def report_markdown(report: dict) -> str:
             f"{run['transcript_recall']:.2f} | {run['usd']:.4f} | {run['seconds']:.0f} | "
             f"{', '.join(run['missed']) or '-'} |"
         )
+    verticals = [
+        run["recall_by_vertical"] for run in report["runs"] if run.get("recall_by_vertical")
+    ]
+    if verticals:
+        lines += ["", "| Run | " + " | ".join(verticals[0]) + " |"]
+        lines.append("| --- |" + " --- |" * len(verticals[0]))
+        for run in report["runs"]:
+            values = run.get("recall_by_vertical") or {}
+            lines.append(
+                f"| {run['run']} | " + " | ".join(f"{v:.2f}" for v in values.values()) + " |"
+            )
     return "\n".join(lines) + "\n"
 
 
@@ -461,13 +497,15 @@ def record_run(
 ) -> dict:
     texts = list(transcript["claims"].values()) + list(transcript["critiques"].values())
     texts += [transcript["digest"], transcript["proposal_text"]]
+    phase = transcript.get("phase", 1)
     return {
         "schema_version": 1,
         "batch": batch,
         "run": run,
+        "phase": phase,
         "model": CHOSEN_MODEL_ID,
         "recorded_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "exceptions_sha256": exceptions_digest(),
+        "exceptions_sha256": exceptions_digest(exceptions_path(phase)),
         "trace_id": trace_id,
         "stopped": any(str(text).startswith("stopped:") for text in texts),
         "usage": {
@@ -507,13 +545,13 @@ def local_profile() -> dict:
     return profile_extract(erp_mtdd.read_tables(files.seed), erp_mtdd.read_docs(files.schema))
 
 
-def eval_tools():
+def eval_tools(phase: int = 2):
     from esl.panel import live_tools
 
     tools = live_tools()
     if tools.profile is None:
         tools.profile = local_profile()
-    return plant_toolbox(tools, load_exceptions())
+    return plant_toolbox(tools, load_exceptions(exceptions_path(phase)))
 
 
 def run_batch(runs: int, out: Path, tracer=None) -> tuple[Path, list[dict]]:
@@ -526,7 +564,8 @@ def run_batch(runs: int, out: Path, tracer=None) -> tuple[Path, list[dict]]:
         raise SystemExit("BQ_PROJECT is required for a live eval run")
     spec = parse_debate_spec(DEBATE_SPEC_PATH.read_bytes())
     tracer = tracer or DebateTracer(LangfuseConfig.from_env())
-    tools = eval_tools()
+    phase = spec.materialization.phase
+    tools = eval_tools(phase)
     batch = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     directory = out / batch
     directory.mkdir(parents=True, exist_ok=True)
@@ -535,7 +574,12 @@ def run_batch(runs: int, out: Path, tracer=None) -> tuple[Path, list[dict]]:
         print(f"eval run {run}/{runs}", flush=True)
         ledger = Ledger(max_usd=spec.budgets.max_usd, max_seconds=spec.budgets.max_seconds)
         client = GemmaClient(ledger, project=project)
-        metadata = {"batch": batch, "run": run, "exceptions": exceptions_digest()}
+        metadata = {
+            "batch": batch,
+            "run": run,
+            "phase": phase,
+            "exceptions": exceptions_digest(exceptions_path(phase)),
+        }
         with tracer.run(f"debate-eval-{batch}-{run}", batch, metadata) as (span, trace_id):
             transcript = run_debate(tracer.wrap(client, span), tools, spec)
         record = record_run(

@@ -58,3 +58,43 @@ A KPI may not share its name with a column of its own table; the compiler refuse
 ### Data notes
 
 `Stock Movements.Total_Cost` is signed like the quantity, so movement cost is negative when more moves out than in. `Work Orders` also holds maintenance work orders; only those with a production order roll up to production orders. Stock on hand sums quantities in each item's own unit, so it compares within an item, not across items.
+
+## Milestone 10 design
+
+### The debate spec
+
+`specs/ontology_debate_phase2.json` is the Phase 1 spec with one change: `materialization` is `{"phase": 2, "slices": [all five], "shared_foundation": true}`. The framework refuses a Phase 2 spec that leaves a vertical out. The panel, topology, judge, budgets, and gates are unchanged. `specs/ontology_debate.json` stays as the approved Phase 1 record and keeps its bytes. `python -m esl.panel` and `python -m esl.evals run` use the Phase 2 spec.
+
+### Claims
+
+In Phase 2 each vertical is told it is materialized too: it claims the entities it owns, with their bronze tables and the foreign keys between them, as well as the shared concepts it touches.
+
+### A judge in two steps
+
+The version 2 ontology is about 37,000 characters of JSON, more than one completion can hold. The judge is still one role with one authority, but it writes the proposal in two steps:
+
+1. **Plan.** One call lists every node: id, owner (a vertical, or `shared`, which the foundation nodes always are), and its authoritative table.
+2. **Parts.** One call per owner (shared, sales, finance, inventory, procurement, production), in parallel. Each sees the claims, the critiques, the digest, and the whole plan, and writes full nodes for its own ids and every edge whose source is one of them. Targets may be any planned id, so edges cross parts.
+
+A plain function assembles the parts into one version 2 ontology and validates it. A plan or part that fails goes back to the judge once with its errors. Whatever still fails (a node that was not written, an edge to a node that does not exist) is left out and listed in `proposal_errors`, so the reviewer sees every gap. The proposal fails only if the whole document does not validate, for example when a foundation node is missing.
+
+`GemmaClient` held one lock around every call, so the parallel verticals ran one at a time. The lock now covers only the cost ledger and the credentials, so claims, critiques, and parts run in parallel within the same 15-minute and $8 cap.
+
+Langfuse names the new calls `judge_plan` and `judge_<owner>`.
+
+### Evals
+
+The answer key depends on the phase. `specs/eval_exceptions_erp_mtdd_phase2.json` has 21 exceptions: the 10 from Phase 1, each now tagged with a vertical, and 11 more.
+
+| Vertical | Documented | Planted |
+| --- | --- | --- |
+| Finance | a receipt can be Reversed | `Receipt_ID` duplicated |
+| Inventory | movement quantity is signed; a Transfer moves stock between warehouses | stock movements name warehouses that do not exist |
+| Procurement | rejected on inspection is not stock; quantity received on a PO line is cumulative | goods receipt lines name PO lines that do not exist |
+| Production | Work Orders holds maintenance too; scrap is not output | Production Logs carries an undocumented `Shift_Code` |
+
+A run records its phase, and a batch is scored with its phase's key; a batch may not mix phases. The report adds recall by vertical. Stability also counts a node's owner, so a node that moves between verticals across runs lowers it. The gates are unchanged: mean recall at least 0.70, stability at least 0.75 over 3 runs.
+
+The hand-written version 2 ontology scores 0.38 on the Phase 2 key: a floor, since its descriptions name some exceptions (transfers, maintenance, scrap) and none of the planted ones.
+
+Done when a live Phase 2 batch passes the gates. That run needs Google credentials: `python -m esl.evals run`, or the `eval` workflow.

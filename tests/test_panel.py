@@ -1,11 +1,14 @@
 import json
 import os
+from pathlib import Path
 
 import pytest
 
 from esl.debate import VERTICALS, parse_debate_spec
 from esl.llm import Completion, Ledger, ToolCall, parse_gemma_tool_calls
-from esl.panel import SPEC_PATH, ToolBox, react, run_debate, sample_rows
+from esl.panel import ToolBox, react, run_debate, sample_rows
+
+SPEC_PATH = Path(__file__).resolve().parents[1] / "specs" / "ontology_debate.json"  # phase 1
 
 os.environ["ESL_DEBATE_QUIET"] = "1"
 
