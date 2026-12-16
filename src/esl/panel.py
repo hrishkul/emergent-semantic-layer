@@ -32,7 +32,8 @@ from esl.llm import (
 )
 from esl.ontology import DOC_SHEETS, FOUNDATION_NODES
 
-SPEC_PATH = Path(__file__).resolve().parents[2] / "specs" / "ontology_debate.json"
+SPEC_PATH = Path(__file__).resolve().parents[2] / "specs" / "ontology_debate_phase2.json"
+SHARD_SCOPES = ("shared", *VERTICALS)
 _TABLE = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 _MAX_TOOL_TURNS = 2
 ONTOLOGY_SHAPE = """{
@@ -119,6 +120,8 @@ class DebateState(TypedDict):
     claim_list: str
     digest: str
     proposal: str
+    plan: str
+    shards: Annotated[dict, _merge_map]
 
 
 @dataclass
@@ -173,6 +176,7 @@ def react(
 
 def build_graph(client, tools: ToolBox, spec: DebateSpec):
     stances = {debater.id: debater for debater in spec.participants.debaters}
+    phase = spec.materialization.phase
 
     def claim(vertical: str):
         def node(state: DebateState) -> dict:
@@ -181,8 +185,8 @@ def build_graph(client, tools: ToolBox, spec: DebateSpec):
             text = _speak(
                 client,
                 tools,
-                _claim_messages(debater.id, debater.background, debater.stance),
-                max_tokens=1800,
+                _claim_messages(debater.id, debater.background, debater.stance, phase),
+                max_tokens=1800 if phase == 1 else 2400,
                 require_tool=True,
             )
             return {"claims": {vertical: text}}
@@ -258,21 +262,84 @@ def build_graph(client, tools: ToolBox, spec: DebateSpec):
         graph.add_edge("assemble", f"critique_{vertical}")
         graph.add_edge(f"critique_{vertical}", "summarize")
     graph.add_node("summarize", summarize)
-    graph.add_node("judge", judge)
-    graph.add_edge("summarize", "judge")
-    graph.add_edge("judge", END)
+    if phase == 1:
+        graph.add_node("judge", judge)
+        graph.add_edge("summarize", "judge")
+        graph.add_edge("judge", END)
+        return graph.compile()
+
+    # Phase 2: the ontology is too large for one completion. The judge plans the
+    # nodes once, then writes each vertical's part against that plan, in parallel.
+    def judge_plan(state: DebateState) -> dict:
+        _say("judge plan")
+        text = _speak(
+            client,
+            tools,
+            _judge_plan_messages(state["claim_list"], _critiques(state), state["digest"]),
+            max_tokens=2048,
+        )
+        return {"plan": text}
+
+    def shard(scope: str):
+        def node(state: DebateState) -> dict:
+            plan, _errors = _parse_plan(state["plan"])
+            ids = [entry["id"] for entry in plan if entry["vertical"] == scope]
+            if not ids:
+                return {"shards": {scope: ""}}
+            _say(f"judge {scope}")
+            text = _speak(
+                client,
+                tools,
+                _judge_shard_messages(
+                    scope, plan, ids, state["claim_list"], _critiques(state), state["digest"]
+                ),
+                max_tokens=4096,
+            )
+            return {"shards": {scope: text}}
+
+        return node
+
+    graph.add_node("judge_plan", judge_plan)
+    graph.add_edge("summarize", "judge_plan")
+    for scope in SHARD_SCOPES:
+        graph.add_node(f"judge_{scope}", shard(scope))
+        graph.add_edge("judge_plan", f"judge_{scope}")
+        graph.add_edge(f"judge_{scope}", END)
     return graph.compile()
+
+
+def _critiques(state: DebateState) -> str:
+    return "\n\n".join(
+        f"{vertical}\n{state['critiques'].get(vertical, '')}" for vertical in VERTICALS
+    )
 
 
 def run_debate(client, tools: ToolBox, spec: DebateSpec | None = None) -> dict:
     spec = spec or parse_debate_spec(SPEC_PATH.read_bytes())
     app = build_graph(client, tools, spec)
     state = app.invoke(
-        {"claims": {}, "critiques": {}, "claim_list": "", "digest": "", "proposal": ""}
+        {
+            "claims": {},
+            "critiques": {},
+            "claim_list": "",
+            "digest": "",
+            "proposal": "",
+            "plan": "",
+            "shards": {},
+        }
     )
-    proposal, errors = _ontology_from_judge(client, state["proposal"])
+    if spec.materialization.phase == 1:
+        proposal, errors = _ontology_from_judge(client, state["proposal"])
+    else:
+        proposal, errors = _ontology_v2_from_judge(
+            client, state["plan"], state["shards"], list(spec.materialization.slices)
+        )
+        state["proposal"] = json.dumps(
+            {"plan": state["plan"], "shards": state["shards"]}, ensure_ascii=False
+        )
     return {
         "model": CHOSEN_MODEL_ID,
+        "phase": spec.materialization.phase,
         "claims": {vertical: state["claims"].get(vertical, "") for vertical in VERTICALS},
         "critiques": {vertical: state["critiques"].get(vertical, "") for vertical in VERTICALS},
         "claim_list": state["claim_list"],
@@ -343,7 +410,18 @@ def _say(message: str) -> None:
         print(message, flush=True)
 
 
-def _claim_messages(vertical: str, background: str, stance: str) -> list[dict]:
+def _claim_messages(vertical: str, background: str, stance: str, phase: int = 1) -> list[dict]:
+    scope = (
+        "Cover the shared concepts you touch: customer, item, legal entity, order, invoice, "
+        "stock. "
+    )
+    if phase == 2:
+        scope = (
+            "Every vertical is materialized in this phase, yours included. Claim the entities "
+            "your vertical owns, each with its bronze table, and the foreign keys between "
+            "them. Also cover the shared concepts you touch: customer, item, legal entity, "
+            "order, invoice, stock. "
+        )
     return [
         {
             "role": "system",
@@ -354,8 +432,7 @@ def _claim_messages(vertical: str, background: str, stance: str) -> list[dict]:
                 "You cannot see the other verticals. Argue only this stance.\n"
                 "Call search_documents and profile_summary before you write. "
                 "Do not write a tool call in the answer.\n"
-                "Write one claim for each fact your stance depends on. Cover the shared "
-                "concepts you touch: customer, item, legal entity, order, invoice, stock. "
+                "Write one claim for each fact your stance depends on. " + scope +
                 "Each claim cites a sheet and locator, or a bronze table, that a tool returned. "
                 "Copy those names. Do not invent a table.\n"
                 'Then reply with JSON only: {"claims":[{"text":"...","citations":'
@@ -421,6 +498,248 @@ def _judge_messages(claim_list: str, critiques: str, digest: str) -> list[dict]:
             ),
         },
     ]
+
+
+PLAN_SHAPE = """{"nodes": [
+  {"id": "customer", "vertical": "shared", "table": "customers", "source_name": "Customers"},
+  {"id": "vendor", "vertical": "procurement", "table": "vendors", "source_name": "Vendors"}
+]}"""
+
+SHARD_SHAPE = """{
+  "nodes": [{
+    "id": "vendor",
+    "name": "short name",
+    "description": "what this node means, including cited dissent",
+    "grain": "one row per ...",
+    "tables": [{"name": "bronze_slug", "source_name": "Workbook Table", "role": "authoritative"}],
+    "documents": [{"sheet": "Column Dictionary", "locator": "Table.Column"}]
+  }],
+  "edges": [{
+    "id": "vendor_owned_by",
+    "source": "vendor",
+    "target": "legal_entity",
+    "name": "owned_by",
+    "description": "why this foreign key exists",
+    "column": "Foreign_Key_Column",
+    "documents": [{"sheet": "Relationships", "locator": "child table and column"}]
+  }]
+}"""
+
+_SHARED_SCOPE = "shared"
+
+
+def _judge_plan_messages(claim_list: str, critiques: str, digest: str) -> list[dict]:
+    nodes = ", ".join(FOUNDATION_NODES)
+    verticals = ", ".join(VERTICALS)
+    return [
+        {
+            "role": "system",
+            "content": (
+                "You are the judge. You plan one ontology proposal. You do not approve it.\n"
+                f"Every vertical is materialized in this phase: {verticals}.\n"
+                "Evaluate the arguments and list every node the proposal needs. Each node has "
+                "one owner: the vertical whose claims define it, or shared.\n"
+                f"These nodes are the shared foundation, always present and owned by shared: "
+                f"{nodes}.\n"
+                "Give each node exactly one authoritative table: the bronze slug and the "
+                "workbook table name, both as the claims or critiques name them. Do not invent "
+                "a table.\n"
+                "Node ids are lowercase snake case and unique. Reply with one JSON object and "
+                f"nothing else.\nShape:\n{PLAN_SHAPE}"
+            ),
+        },
+        {
+            "role": "user",
+            "content": f"CLAIMS\n{claim_list}\n\nCRITIQUES\n{critiques}\n\nDIGEST\n{digest}",
+        },
+    ]
+
+
+def _judge_shard_messages(
+    scope: str, plan: list[dict], ids: list[str], claim_list: str, critiques: str, digest: str
+) -> list[dict]:
+    sheets = ", ".join(DOC_SHEETS)
+    part = "the shared foundation" if scope == _SHARED_SCOPE else f"the {scope} vertical"
+    return [
+        {
+            "role": "system",
+            "content": (
+                f"You are the judge, writing the part of the ontology proposal for {part}. "
+                "You do not approve it.\n"
+                f"The node plan is fixed: {json.dumps(plan)}\n"
+                f"Write a full node for each of these ids and no others: {', '.join(ids)}. "
+                "Use the planned authoritative table; a second table may be role duplicate.\n"
+                "Write one edge for every foreign key the claims or critiques name whose source "
+                "is one of those nodes. The source holds the foreign-key column; the target is "
+                "any node id in the plan, spelled exactly.\n"
+                "Keep a cited claim another vertical did not answer, and say which claim, in "
+                "the description of the node it concerns.\n"
+                f"Document sheets: {sheets}. Use only tables and locators that appear in the "
+                "claims or critiques.\n"
+                "Extra fields are rejected. Reply with one JSON object and nothing else.\n"
+                f"Shape:\n{SHARD_SHAPE}"
+            ),
+        },
+        {
+            "role": "user",
+            "content": f"CLAIMS\n{claim_list}\n\nCRITIQUES\n{critiques}\n\nDIGEST\n{digest}",
+        },
+    ]
+
+
+def _parse_plan(text: str) -> tuple[list[dict], list[str]]:
+    """The node plan: unique ids, a known owner each, the foundation shared and present."""
+
+    try:
+        payload = json.loads(_json_object(text or ""))
+    except (json.JSONDecodeError, ValueError) as exc:
+        return [], [f"plan: {exc}"]
+    entries = payload.get("nodes") if isinstance(payload, dict) else None
+    if not isinstance(entries, list) or not entries:
+        return [], ["plan: no nodes"]
+    plan, errors, seen = [], [], set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            errors.append(f"plan: {entry!r} is not an object")
+            continue
+        node_id, owner = str(entry.get("id", "")), str(entry.get("vertical", ""))
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", node_id) or node_id in seen:
+            errors.append(f"plan: node id {node_id!r} is not a new snake_case id")
+            continue
+        if node_id in FOUNDATION_NODES:
+            owner = _SHARED_SCOPE
+        if owner not in SHARD_SCOPES:
+            errors.append(f"plan: {node_id} has owner {owner!r}")
+            continue
+        seen.add(node_id)
+        plan.append(
+            {
+                "id": node_id,
+                "vertical": owner,
+                "table": str(entry.get("table", "")),
+                "source_name": str(entry.get("source_name", "")),
+            }
+        )
+    missing = [node for node in FOUNDATION_NODES if node not in seen]
+    if missing:
+        errors.append("plan: shared foundation nodes missing: " + ", ".join(missing))
+    return plan, errors
+
+
+def _parse_shard(text: str, ids: list[str]) -> tuple[list[dict], list[dict], list[str]]:
+    """Nodes for exactly ``ids`` and edges from them, each valid on its own."""
+
+    from pydantic import ValidationError
+
+    from esl.ontology import Edge, Node
+
+    try:
+        payload = json.loads(_json_object(text or ""))
+    except (json.JSONDecodeError, ValueError) as exc:
+        return [], [], [str(exc)]
+    if not isinstance(payload, dict):
+        return [], [], ["reply is not an object"]
+    nodes, edges, errors = [], [], []
+    for raw in payload.get("nodes") or []:
+        node_id = raw.get("id") if isinstance(raw, dict) else None
+        if node_id not in ids:
+            errors.append(f"node {node_id!r} is not one of {', '.join(ids)}")
+            continue
+        try:
+            nodes.append(Node.model_validate(raw).model_dump(mode="json"))
+        except ValidationError as exc:
+            errors.append(f"node {node_id}: " + "; ".join(e["msg"] for e in exc.errors()))
+    written = {node["id"] for node in nodes}
+    for node_id in ids:
+        if node_id not in written and not any(node_id in e for e in errors):
+            errors.append(f"node {node_id} is missing")
+    for raw in payload.get("edges") or []:
+        edge_id = raw.get("id") if isinstance(raw, dict) else None
+        try:
+            edge = Edge.model_validate(raw).model_dump(mode="json")
+        except ValidationError as exc:
+            errors.append(f"edge {edge_id}: " + "; ".join(e["msg"] for e in exc.errors()))
+            continue
+        if edge["source"] not in ids:
+            errors.append(f"edge {edge_id}: source {edge['source']} is not one of these nodes")
+            continue
+        edges.append(edge)
+    return nodes, edges, errors
+
+
+def _ontology_v2_from_judge(
+    client, plan_text: str, shards: dict, slices: list[str]
+) -> tuple[dict | None, list[str]]:
+    """Assemble the judge's plan and parts into one version 2 ontology.
+
+    A plan or a part that fails is sent back to the judge once, with its errors.
+    What still fails is left out and listed, so the reviewer sees every gap.
+    """
+
+    from esl.ontology import parse_ontology
+    from esl.schema import SchemaError
+
+    notes: list[str] = []
+    plan, errors = _parse_plan(plan_text)
+    if errors:
+        plan, errors = _parse_plan(_repair(client, "node plan", PLAN_SHAPE, plan_text, errors))
+    if errors or not plan:
+        return None, errors or ["plan: empty"]
+    owners = {entry["id"]: entry["vertical"] for entry in plan}
+
+    nodes: list[dict] = []
+    edges: list[dict] = []
+    for scope in SHARD_SCOPES:
+        ids = [entry["id"] for entry in plan if entry["vertical"] == scope]
+        if not ids:
+            continue
+        text = shards.get(scope, "")
+        part_nodes, part_edges, errors = _parse_shard(text, ids)
+        if errors:
+            repaired = _repair(client, f"{scope} part", SHARD_SHAPE, text, errors)
+            part_nodes, part_edges, errors = _parse_shard(repaired, ids)
+        notes += [f"{scope}: {error}" for error in errors]
+        nodes += [{**node, "vertical": owners[node["id"]]} for node in part_nodes]
+        edges += part_edges
+
+    written = {node["id"] for node in nodes}
+    kept = []
+    for edge in edges:
+        if edge["target"] not in written:
+            notes.append(f"dropped edge {edge['id']}: target {edge['target']} has no node")
+        else:
+            kept.append(edge)
+    document = {
+        "schema_version": 2,
+        "name": "erp-mtdd",
+        "slices": slices,
+        "shared_foundation": True,
+        "nodes": nodes,
+        "edges": kept,
+    }
+    try:
+        ontology = parse_ontology(json.dumps(document).encode())
+    except SchemaError as exc:
+        return None, notes + exc.errors
+    return ontology.model_dump(mode="json"), notes
+
+
+def _repair(client, what: str, shape: str, text: str, errors: list[str]) -> str:
+    return _complete_text(
+        client,
+        [
+            {
+                "role": "system",
+                "content": (
+                    f"The previous {what} JSON was rejected. Return one corrected JSON object "
+                    "and nothing else. No markdown. No extra fields.\n"
+                    f"Shape:\n{shape}\nErrors: " + "; ".join(errors)
+                ),
+            },
+            {"role": "user", "content": (text or "")[:8000]},
+        ],
+        max_tokens=4096,
+    )
 
 
 def _resolved_calls(completion: Completion) -> list[ToolCall]:
@@ -497,6 +816,13 @@ def _profile_summary(profile: dict | None) -> str:
         for entry in profile.get("tables") or []
         if entry.get("source_name") and entry.get("table")
     ]
+    summary["relationships_not_ok"] = [
+        f"{rel.get('child')}.{rel.get('child_column')} -> "
+        f"{rel.get('parent')}.{rel.get('parent_key')}: {rel.get('status')}"
+        + (f", examples {rel.get('orphan_examples')}" if rel.get("orphan_examples") else "")
+        for rel in profile.get("relationships") or []
+        if rel.get("status") != "ok"
+    ][:20]
     summary["table_names"] = tables
     return json.dumps(summary)
 
@@ -617,7 +943,10 @@ def submit(transcript: dict, ledger: Ledger) -> None:
         kind="debate_spec",
         name="ontology",
         content=spec,
-        summary=f"Debate model is {CHOSEN_MODEL_ID}. The panel is unchanged.",
+        summary=(
+            f"Debate model is {CHOSEN_MODEL_ID}. Materialization phase "
+            f"{spec['materialization']['phase']}. The panel is unchanged."
+        ),
     )
     _print_submission("debate_spec", spec_result)
     body = {

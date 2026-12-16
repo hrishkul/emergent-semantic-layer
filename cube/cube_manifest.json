@@ -1,0 +1,4288 @@
+{
+  "schema_version": 1,
+  "name": "erp-mtdd",
+  "ontology": {
+    "name": "erp-mtdd",
+    "sha256": "83ec086fb8e2f1ca"
+  },
+  "kpi_registry": {
+    "name": "erp-mtdd",
+    "sha256": "a219a1d86b6fb3df"
+  },
+  "cubes": [
+    {
+      "name": "fct_order",
+      "title": "Sales order",
+      "description": "A booked commitment to a customer. Final order value exists before an invoice. Grain: one row per sales order.",
+      "node": "order",
+      "vertical": "shared",
+      "sql_table": "gold_erp_mtdd.fct_order",
+      "measures": [
+        {
+          "name": "booked_value",
+          "title": "Booked value",
+          "description": "Final order value on the sales order. It exists when the order is booked, before an invoice.",
+          "type": "sum",
+          "sql": "{CUBE}.total_amount",
+          "kpi": "booked_value",
+          "vertical": "sales",
+          "additivity": "additive"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "order_key",
+          "sql": "{CUBE}.order_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "customer_key",
+          "sql": "{CUBE}.customer_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quote_key",
+          "sql": "{CUBE}.quote_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "sales_order_id",
+          "sql": "{CUBE}.sales_order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_id",
+          "sql": "{CUBE}.customer_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quote_id",
+          "sql": "{CUBE}.quote_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "order_number",
+          "sql": "{CUBE}.order_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "order_date",
+          "sql": "CAST({CUBE}.order_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "required_delivery_date",
+          "sql": "CAST({CUBE}.required_delivery_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "delivery_address",
+          "sql": "{CUBE}.delivery_address",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "sales_rep_id",
+          "sql": "{CUBE}.sales_rep_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "subtotal",
+          "sql": "{CUBE}.subtotal",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "discount_amount",
+          "sql": "{CUBE}.discount_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "total_amount",
+          "sql": "{CUBE}.total_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "payment_terms",
+          "sql": "{CUBE}.payment_terms",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "approval_request_id",
+          "sql": "{CUBE}.approval_request_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_customer",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.customer_key = {dim_customer}.customer_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        },
+        {
+          "name": "dim_quote",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.quote_key = {dim_quote}.quote_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_invoice_line",
+      "title": "Customer invoice line",
+      "description": "One item on a customer invoice. Line total is quantity times unit price, less discount, plus tax. Grain: one row per customer invoice line.",
+      "node": "invoice_line",
+      "vertical": "sales",
+      "sql_table": "gold_erp_mtdd.fct_invoice_line",
+      "measures": [
+        {
+          "name": "invoiced_revenue",
+          "title": "Invoiced revenue",
+          "description": "Line amount on the accounts-receivable invoice. This is external invoiced revenue, not booked value.",
+          "type": "sum",
+          "sql": "{CUBE}.line_total",
+          "kpi": "invoiced_revenue",
+          "vertical": "sales",
+          "additivity": "additive"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "invoice_line_key",
+          "sql": "{CUBE}.invoice_line_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "invoice_key",
+          "sql": "{CUBE}.invoice_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_key",
+          "sql": "{CUBE}.item_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_key",
+          "sql": "{CUBE}.customer_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "order_key",
+          "sql": "{CUBE}.order_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_invoice_line_id",
+          "sql": "{CUBE}.customer_invoice_line_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_invoice_id",
+          "sql": "{CUBE}.customer_invoice_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "line_number",
+          "sql": "{CUBE}.line_number",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_id",
+          "sql": "{CUBE}.item_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "description",
+          "sql": "{CUBE}.description",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "uom_id",
+          "sql": "{CUBE}.uom_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity",
+          "sql": "{CUBE}.quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "unit_price",
+          "sql": "{CUBE}.unit_price",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "discount_percent",
+          "sql": "{CUBE}.discount_percent",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_code_id",
+          "sql": "{CUBE}.tax_code_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "line_total",
+          "sql": "{CUBE}.line_total",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_invoice",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.invoice_key = {dim_invoice}.invoice_key"
+        },
+        {
+          "name": "dim_item",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.item_key = {dim_item}.item_key"
+        },
+        {
+          "name": "dim_customer",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.customer_key = {dim_customer}.customer_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        },
+        {
+          "name": "dim_order",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.order_key = {dim_order}.order_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_quote",
+      "title": "Sales quote",
+      "description": "A quotation addressed to a customer. Quote-to-order is a sales fact, and it is not yet booked revenue. Grain: one row per sales quote.",
+      "node": "quote",
+      "vertical": "sales",
+      "sql_table": "gold_erp_mtdd.fct_quote",
+      "measures": [
+        {
+          "name": "quoted_value",
+          "title": "Quoted value",
+          "description": "Final quote value. A quote is not a booked order and not an invoice.",
+          "type": "sum",
+          "sql": "{CUBE}.total_amount",
+          "kpi": "quoted_value",
+          "vertical": "sales",
+          "additivity": "additive"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "quote_key",
+          "sql": "{CUBE}.quote_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "customer_key",
+          "sql": "{CUBE}.customer_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "sales_quote_id",
+          "sql": "{CUBE}.sales_quote_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_id",
+          "sql": "{CUBE}.customer_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quote_number",
+          "sql": "{CUBE}.quote_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "quote_date",
+          "sql": "CAST({CUBE}.quote_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "valid_until",
+          "sql": "CAST({CUBE}.valid_until AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "sales_rep_id",
+          "sql": "{CUBE}.sales_rep_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "subtotal",
+          "sql": "{CUBE}.subtotal",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "discount_amount",
+          "sql": "{CUBE}.discount_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "total_amount",
+          "sql": "{CUBE}.total_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "notes",
+          "sql": "{CUBE}.notes",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_customer",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.customer_key = {dim_customer}.customer_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_receipt",
+      "title": "Customer receipt",
+      "description": "Cash received from a customer against an invoice. A receipt settles a receivable; it is not revenue. Grain: one row per customer receipt.",
+      "node": "receipt",
+      "vertical": "finance",
+      "sql_table": "gold_erp_mtdd.fct_receipt",
+      "measures": [
+        {
+          "name": "cash_collected",
+          "title": "Cash collected",
+          "description": "Cash received from customers. It settles receivables; it is not revenue.",
+          "type": "sum",
+          "sql": "{CUBE}.amount_received",
+          "kpi": "cash_collected",
+          "vertical": "finance",
+          "additivity": "additive"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "receipt_key",
+          "sql": "{CUBE}.receipt_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "invoice_key",
+          "sql": "{CUBE}.invoice_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_key",
+          "sql": "{CUBE}.customer_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "order_key",
+          "sql": "{CUBE}.order_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "receipt_id",
+          "sql": "{CUBE}.receipt_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_invoice_id",
+          "sql": "{CUBE}.customer_invoice_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_id",
+          "sql": "{CUBE}.customer_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "receipt_number",
+          "sql": "{CUBE}.receipt_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "receipt_date",
+          "sql": "CAST({CUBE}.receipt_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "amount_received",
+          "sql": "{CUBE}.amount_received",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "payment_method",
+          "sql": "{CUBE}.payment_method",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "bank_reference",
+          "sql": "{CUBE}.bank_reference",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "received_by_user_id",
+          "sql": "{CUBE}.received_by_user_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_invoice",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.invoice_key = {dim_invoice}.invoice_key"
+        },
+        {
+          "name": "dim_customer",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.customer_key = {dim_customer}.customer_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        },
+        {
+          "name": "dim_order",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.order_key = {dim_order}.order_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_invoice",
+      "title": "Customer invoice",
+      "description": "External invoiced revenue. Customer Invoices is the authoritative accounts-receivable document. The Sales Invoices table duplicates it. Grain: one row per customer invoice.",
+      "node": "invoice",
+      "vertical": "shared",
+      "sql_table": "gold_erp_mtdd.fct_invoice",
+      "measures": [
+        {
+          "name": "receivables_outstanding",
+          "title": "Receivables outstanding",
+          "description": "Unpaid balance on customer invoices, as of the extract. A balance: it adds up across invoices, not across time.",
+          "type": "sum",
+          "sql": "{CUBE}.outstanding_amount",
+          "kpi": "receivables_outstanding",
+          "vertical": "finance",
+          "additivity": "snapshot"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "invoice_key",
+          "sql": "{CUBE}.invoice_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "customer_key",
+          "sql": "{CUBE}.customer_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "order_key",
+          "sql": "{CUBE}.order_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quote_key",
+          "sql": "{CUBE}.quote_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_invoice_id",
+          "sql": "{CUBE}.customer_invoice_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_id",
+          "sql": "{CUBE}.customer_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "order_id",
+          "sql": "{CUBE}.order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "invoice_number",
+          "sql": "{CUBE}.invoice_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "invoice_date",
+          "sql": "CAST({CUBE}.invoice_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "due_date",
+          "sql": "CAST({CUBE}.due_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "subtotal",
+          "sql": "{CUBE}.subtotal",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "total_amount",
+          "sql": "{CUBE}.total_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "amount_collected",
+          "sql": "{CUBE}.amount_collected",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "outstanding_amount",
+          "sql": "{CUBE}.outstanding_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_customer",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.customer_key = {dim_customer}.customer_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        },
+        {
+          "name": "dim_order",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.order_key = {dim_order}.order_key"
+        },
+        {
+          "name": "dim_quote",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.quote_key = {dim_quote}.quote_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_vendor_invoice_line",
+      "title": "Vendor invoice line",
+      "description": "One item on a vendor invoice. The buyer's cost, not the seller's revenue. Grain: one row per vendor invoice line.",
+      "node": "vendor_invoice_line",
+      "vertical": "finance",
+      "sql_table": "gold_erp_mtdd.fct_vendor_invoice_line",
+      "measures": [
+        {
+          "name": "vendor_invoiced_amount",
+          "title": "Vendor invoiced amount",
+          "description": "Line amount on vendor invoices. The buyer's cost.",
+          "type": "sum",
+          "sql": "{CUBE}.line_total",
+          "kpi": "vendor_invoiced_amount",
+          "vertical": "finance",
+          "additivity": "additive"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "vendor_invoice_line_key",
+          "sql": "{CUBE}.vendor_invoice_line_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "vendor_invoice_key",
+          "sql": "{CUBE}.vendor_invoice_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_key",
+          "sql": "{CUBE}.item_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_key",
+          "sql": "{CUBE}.vendor_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "purchase_order_key",
+          "sql": "{CUBE}.purchase_order_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_invoice_line_id",
+          "sql": "{CUBE}.vendor_invoice_line_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_invoice_id",
+          "sql": "{CUBE}.vendor_invoice_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "line_number",
+          "sql": "{CUBE}.line_number",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_id",
+          "sql": "{CUBE}.item_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "description",
+          "sql": "{CUBE}.description",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "uom_id",
+          "sql": "{CUBE}.uom_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity",
+          "sql": "{CUBE}.quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "unit_price",
+          "sql": "{CUBE}.unit_price",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "discount_percent",
+          "sql": "{CUBE}.discount_percent",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_code_id",
+          "sql": "{CUBE}.tax_code_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "line_total",
+          "sql": "{CUBE}.line_total",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_vendor_invoice",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.vendor_invoice_key = {dim_vendor_invoice}.vendor_invoice_key"
+        },
+        {
+          "name": "dim_item",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.item_key = {dim_item}.item_key"
+        },
+        {
+          "name": "dim_vendor",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.vendor_key = {dim_vendor}.vendor_key"
+        },
+        {
+          "name": "dim_purchase_order",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.purchase_order_key = {dim_purchase_order}.purchase_order_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_payment",
+      "title": "Vendor payment",
+      "description": "Cash paid to a vendor against a vendor invoice. A payment settles a payable. Grain: one row per payment to a vendor.",
+      "node": "payment",
+      "vertical": "finance",
+      "sql_table": "gold_erp_mtdd.fct_payment",
+      "measures": [
+        {
+          "name": "payments_made",
+          "title": "Payments made",
+          "description": "Cash paid to vendors. It settles payables.",
+          "type": "sum",
+          "sql": "{CUBE}.amount_paid",
+          "kpi": "payments_made",
+          "vertical": "finance",
+          "additivity": "additive"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "payment_key",
+          "sql": "{CUBE}.payment_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "vendor_invoice_key",
+          "sql": "{CUBE}.vendor_invoice_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_key",
+          "sql": "{CUBE}.vendor_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "purchase_order_key",
+          "sql": "{CUBE}.purchase_order_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "payment_id",
+          "sql": "{CUBE}.payment_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_invoice_id",
+          "sql": "{CUBE}.vendor_invoice_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_id",
+          "sql": "{CUBE}.vendor_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "payment_number",
+          "sql": "{CUBE}.payment_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "payment_date",
+          "sql": "CAST({CUBE}.payment_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "amount_paid",
+          "sql": "{CUBE}.amount_paid",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "payment_method",
+          "sql": "{CUBE}.payment_method",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "bank_reference",
+          "sql": "{CUBE}.bank_reference",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "prepared_by_user_id",
+          "sql": "{CUBE}.prepared_by_user_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "approved_by_user_id",
+          "sql": "{CUBE}.approved_by_user_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_vendor_invoice",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.vendor_invoice_key = {dim_vendor_invoice}.vendor_invoice_key"
+        },
+        {
+          "name": "dim_vendor",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.vendor_key = {dim_vendor}.vendor_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        },
+        {
+          "name": "dim_purchase_order",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.purchase_order_key = {dim_purchase_order}.purchase_order_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_vendor_invoice",
+      "title": "Vendor invoice",
+      "description": "A bill from a vendor against a purchase order. Its outstanding amount is a balance, not a flow. Grain: one row per vendor invoice.",
+      "node": "vendor_invoice",
+      "vertical": "finance",
+      "sql_table": "gold_erp_mtdd.fct_vendor_invoice",
+      "measures": [
+        {
+          "name": "payables_outstanding",
+          "title": "Payables outstanding",
+          "description": "Unpaid balance on vendor invoices, as of the extract. A balance: it adds up across invoices, not across time.",
+          "type": "sum",
+          "sql": "{CUBE}.outstanding_amount",
+          "kpi": "payables_outstanding",
+          "vertical": "finance",
+          "additivity": "snapshot"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "vendor_invoice_key",
+          "sql": "{CUBE}.vendor_invoice_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "vendor_key",
+          "sql": "{CUBE}.vendor_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "purchase_order_key",
+          "sql": "{CUBE}.purchase_order_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_invoice_id",
+          "sql": "{CUBE}.vendor_invoice_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_id",
+          "sql": "{CUBE}.vendor_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "po_id",
+          "sql": "{CUBE}.po_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "invoice_number",
+          "sql": "{CUBE}.invoice_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "invoice_date",
+          "sql": "CAST({CUBE}.invoice_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "due_date",
+          "sql": "CAST({CUBE}.due_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "subtotal",
+          "sql": "{CUBE}.subtotal",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "total_amount",
+          "sql": "{CUBE}.total_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "amount_paid",
+          "sql": "{CUBE}.amount_paid",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "outstanding_amount",
+          "sql": "{CUBE}.outstanding_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_vendor",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.vendor_key = {dim_vendor}.vendor_key"
+        },
+        {
+          "name": "dim_purchase_order",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.purchase_order_key = {dim_purchase_order}.purchase_order_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_stock",
+      "title": "Stock",
+      "description": "Quantity on hand for an item in a warehouse bin. Stock moves on shipment and receipt, not when an order is booked. Grain: one row per item at a warehouse bin.",
+      "node": "stock",
+      "vertical": "shared",
+      "sql_table": "gold_erp_mtdd.fct_stock",
+      "measures": [
+        {
+          "name": "stock_on_hand",
+          "title": "Stock on hand",
+          "description": "Physical quantity on hand, as of the extract. A balance: it adds up across bins and warehouses, not across time. Units differ by item, so compare within an item.",
+          "type": "sum",
+          "sql": "{CUBE}.quantity_on_hand",
+          "kpi": "stock_on_hand",
+          "vertical": "inventory",
+          "additivity": "snapshot"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "stock_key",
+          "sql": "{CUBE}.stock_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "item_key",
+          "sql": "{CUBE}.item_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "warehouse_key",
+          "sql": "{CUBE}.warehouse_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "stock_level_id",
+          "sql": "{CUBE}.stock_level_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_id",
+          "sql": "{CUBE}.item_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "warehouse_id",
+          "sql": "{CUBE}.warehouse_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "bin_location_id",
+          "sql": "{CUBE}.bin_location_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity_on_hand",
+          "sql": "{CUBE}.quantity_on_hand",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity_reserved",
+          "sql": "{CUBE}.quantity_reserved",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity_available",
+          "sql": "{CUBE}.quantity_available",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity_on_order",
+          "sql": "{CUBE}.quantity_on_order",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "last_count_date",
+          "sql": "CAST({CUBE}.last_count_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_item",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.item_key = {dim_item}.item_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        },
+        {
+          "name": "dim_warehouse",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.warehouse_key = {dim_warehouse}.warehouse_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_stock_movement",
+      "title": "Stock movement",
+      "description": "A change in stock: receipt, issue, transfer, adjustment, or return. Positive moves stock in, negative moves it out. Stock moves on shipment and receipt, not when an order is booked. This is the flow that changes the Stock Levels balance. Grain: one row per stock movement.",
+      "node": "stock_movement",
+      "vertical": "inventory",
+      "sql_table": "gold_erp_mtdd.fct_stock_movement",
+      "measures": [
+        {
+          "name": "net_units_moved",
+          "title": "Net units moved",
+          "description": "Signed quantity of stock movements: positive in, negative out. The flow behind stock on hand.",
+          "type": "sum",
+          "sql": "{CUBE}.quantity",
+          "kpi": "net_units_moved",
+          "vertical": "inventory",
+          "additivity": "additive"
+        },
+        {
+          "name": "movement_cost",
+          "title": "Movement cost",
+          "description": "Cost of stock movements at the unit cost when they moved, signed like the quantity: positive in, negative out.",
+          "type": "sum",
+          "sql": "{CUBE}.total_cost",
+          "kpi": "movement_cost",
+          "vertical": "inventory",
+          "additivity": "additive"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "stock_movement_key",
+          "sql": "{CUBE}.stock_movement_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "item_key",
+          "sql": "{CUBE}.item_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "warehouse_key",
+          "sql": "{CUBE}.warehouse_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "stock_movement_id",
+          "sql": "{CUBE}.stock_movement_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "bin_location_id",
+          "sql": "{CUBE}.bin_location_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_id",
+          "sql": "{CUBE}.item_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "warehouse_id",
+          "sql": "{CUBE}.warehouse_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "movement_type",
+          "sql": "{CUBE}.movement_type",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "movement_date",
+          "sql": "CAST({CUBE}.movement_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "quantity",
+          "sql": "{CUBE}.quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "uom_id",
+          "sql": "{CUBE}.uom_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "reference_document",
+          "sql": "{CUBE}.reference_document",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "lot_number",
+          "sql": "{CUBE}.lot_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "serial_number",
+          "sql": "{CUBE}.serial_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "unit_cost",
+          "sql": "{CUBE}.unit_cost",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "total_cost",
+          "sql": "{CUBE}.total_cost",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "performed_by_user_id",
+          "sql": "{CUBE}.performed_by_user_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_item",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.item_key = {dim_item}.item_key"
+        },
+        {
+          "name": "dim_warehouse",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.warehouse_key = {dim_warehouse}.warehouse_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_purchase_order_line",
+      "title": "Purchase order line",
+      "description": "One item on a purchase order, with the quantity ordered and the quantity received so far. Grain: one row per purchase order line.",
+      "node": "purchase_order_line",
+      "vertical": "procurement",
+      "sql_table": "gold_erp_mtdd.fct_purchase_order_line",
+      "measures": [
+        {
+          "name": "ordered_value",
+          "title": "Ordered value",
+          "description": "Line amount on purchase orders. A commitment to buy, before receipt or vendor invoice.",
+          "type": "sum",
+          "sql": "{CUBE}.line_total",
+          "kpi": "ordered_value",
+          "vertical": "procurement",
+          "additivity": "additive"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "purchase_order_line_key",
+          "sql": "{CUBE}.purchase_order_line_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "purchase_order_key",
+          "sql": "{CUBE}.purchase_order_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_key",
+          "sql": "{CUBE}.item_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_key",
+          "sql": "{CUBE}.vendor_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "purchase_order_line_id",
+          "sql": "{CUBE}.purchase_order_line_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "purchase_order_id",
+          "sql": "{CUBE}.purchase_order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "line_number",
+          "sql": "{CUBE}.line_number",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_id",
+          "sql": "{CUBE}.item_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "description",
+          "sql": "{CUBE}.description",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "uom_id",
+          "sql": "{CUBE}.uom_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity",
+          "sql": "{CUBE}.quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "unit_price",
+          "sql": "{CUBE}.unit_price",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "discount_percent",
+          "sql": "{CUBE}.discount_percent",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_code_id",
+          "sql": "{CUBE}.tax_code_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "line_total",
+          "sql": "{CUBE}.line_total",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity_received",
+          "sql": "{CUBE}.quantity_received",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "expected_date",
+          "sql": "CAST({CUBE}.expected_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_purchase_order",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.purchase_order_key = {dim_purchase_order}.purchase_order_key"
+        },
+        {
+          "name": "dim_item",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.item_key = {dim_item}.item_key"
+        },
+        {
+          "name": "dim_vendor",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.vendor_key = {dim_vendor}.vendor_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_goods_receipt_line",
+      "title": "Goods receipt line",
+      "description": "One item received against a purchase order line, split into accepted and rejected quantity. Grain: one row per goods receipt line.",
+      "node": "goods_receipt_line",
+      "vertical": "procurement",
+      "sql_table": "gold_erp_mtdd.fct_goods_receipt_line",
+      "measures": [
+        {
+          "name": "units_accepted",
+          "title": "Units accepted",
+          "description": "Quantity received and accepted into stock.",
+          "type": "sum",
+          "sql": "{CUBE}.quantity_accepted",
+          "kpi": "units_accepted",
+          "vertical": "procurement",
+          "additivity": "additive"
+        },
+        {
+          "name": "units_rejected",
+          "title": "Units rejected",
+          "description": "Quantity received and rejected on inspection.",
+          "type": "sum",
+          "sql": "{CUBE}.quantity_rejected",
+          "kpi": "units_rejected",
+          "vertical": "procurement",
+          "additivity": "additive"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "goods_receipt_line_key",
+          "sql": "{CUBE}.goods_receipt_line_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "goods_receipt_key",
+          "sql": "{CUBE}.goods_receipt_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "purchase_order_line_key",
+          "sql": "{CUBE}.purchase_order_line_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_key",
+          "sql": "{CUBE}.item_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "purchase_order_key",
+          "sql": "{CUBE}.purchase_order_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_key",
+          "sql": "{CUBE}.vendor_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "warehouse_key",
+          "sql": "{CUBE}.warehouse_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "goods_receipt_line_id",
+          "sql": "{CUBE}.goods_receipt_line_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "goods_receipt_id",
+          "sql": "{CUBE}.goods_receipt_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "purchase_order_line_id",
+          "sql": "{CUBE}.purchase_order_line_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "line_number",
+          "sql": "{CUBE}.line_number",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_id",
+          "sql": "{CUBE}.item_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "description",
+          "sql": "{CUBE}.description",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "uom_id",
+          "sql": "{CUBE}.uom_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity",
+          "sql": "{CUBE}.quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "unit_price",
+          "sql": "{CUBE}.unit_price",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "discount_percent",
+          "sql": "{CUBE}.discount_percent",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_code_id",
+          "sql": "{CUBE}.tax_code_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "line_total",
+          "sql": "{CUBE}.line_total",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity_ordered",
+          "sql": "{CUBE}.quantity_ordered",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity_accepted",
+          "sql": "{CUBE}.quantity_accepted",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity_rejected",
+          "sql": "{CUBE}.quantity_rejected",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "lot_number_id",
+          "sql": "{CUBE}.lot_number_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_goods_receipt",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.goods_receipt_key = {dim_goods_receipt}.goods_receipt_key"
+        },
+        {
+          "name": "dim_purchase_order_line",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.purchase_order_line_key = {dim_purchase_order_line}.purchase_order_line_key"
+        },
+        {
+          "name": "dim_item",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.item_key = {dim_item}.item_key"
+        },
+        {
+          "name": "dim_purchase_order",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.purchase_order_key = {dim_purchase_order}.purchase_order_key"
+        },
+        {
+          "name": "dim_vendor",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.vendor_key = {dim_vendor}.vendor_key"
+        },
+        {
+          "name": "dim_warehouse",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.warehouse_key = {dim_warehouse}.warehouse_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_production_order",
+      "title": "Production order",
+      "description": "An order to make a product. A good is available when production completes it, not when sales promises it. Grain: one row per production order.",
+      "node": "production_order",
+      "vertical": "production",
+      "sql_table": "gold_erp_mtdd.fct_production_order",
+      "measures": [
+        {
+          "name": "units_completed",
+          "title": "Units completed",
+          "description": "Quantity production completed. Finished goods, not booked demand.",
+          "type": "sum",
+          "sql": "{CUBE}.completed_quantity",
+          "kpi": "units_completed",
+          "vertical": "production",
+          "additivity": "additive"
+        },
+        {
+          "name": "units_scrapped",
+          "title": "Units scrapped",
+          "description": "Quantity scrapped on production orders.",
+          "type": "sum",
+          "sql": "{CUBE}.scrapped_quantity",
+          "kpi": "units_scrapped",
+          "vertical": "production",
+          "additivity": "additive"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "production_order_key",
+          "sql": "{CUBE}.production_order_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "product_key",
+          "sql": "{CUBE}.product_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_key",
+          "sql": "{CUBE}.item_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "production_order_id",
+          "sql": "{CUBE}.production_order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "product_id",
+          "sql": "{CUBE}.product_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "bom_id",
+          "sql": "{CUBE}.bom_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "order_number",
+          "sql": "{CUBE}.order_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "order_type",
+          "sql": "{CUBE}.order_type",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "planned_quantity",
+          "sql": "{CUBE}.planned_quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "completed_quantity",
+          "sql": "{CUBE}.completed_quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "scrapped_quantity",
+          "sql": "{CUBE}.scrapped_quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "planned_start_date",
+          "sql": "CAST({CUBE}.planned_start_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "planned_end_date",
+          "sql": "CAST({CUBE}.planned_end_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "actual_start_date",
+          "sql": "CAST({CUBE}.actual_start_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "actual_end_date",
+          "sql": "CAST({CUBE}.actual_end_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "priority",
+          "sql": "{CUBE}.priority",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_product",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.product_key = {dim_product}.product_key"
+        },
+        {
+          "name": "dim_legal_entity",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.legal_entity_key = {dim_legal_entity}.legal_entity_key"
+        },
+        {
+          "name": "dim_item",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.item_key = {dim_item}.item_key"
+        }
+      ]
+    },
+    {
+      "name": "fct_production_log",
+      "title": "Production log",
+      "description": "Output and scrap logged against a work order on the shop floor. Grain: one row per production log entry.",
+      "node": "production_log",
+      "vertical": "production",
+      "sql_table": "gold_erp_mtdd.fct_production_log",
+      "measures": [
+        {
+          "name": "units_produced",
+          "title": "Units produced",
+          "description": "Output logged on the shop floor against work orders.",
+          "type": "sum",
+          "sql": "{CUBE}.quantity_produced",
+          "kpi": "units_produced",
+          "vertical": "production",
+          "additivity": "additive"
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "production_log_key",
+          "sql": "{CUBE}.production_log_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "work_order_key",
+          "sql": "{CUBE}.work_order_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "production_order_key",
+          "sql": "{CUBE}.production_order_key",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "production_log_id",
+          "sql": "{CUBE}.production_log_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "work_order_id",
+          "sql": "{CUBE}.work_order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "employee_id",
+          "sql": "{CUBE}.employee_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "log_date",
+          "sql": "CAST({CUBE}.log_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "operation_name",
+          "sql": "{CUBE}.operation_name",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "quantity_produced",
+          "sql": "{CUBE}.quantity_produced",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity_scrapped",
+          "sql": "{CUBE}.quantity_scrapped",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "start_time",
+          "sql": "CAST({CUBE}.start_time AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "end_time",
+          "sql": "CAST({CUBE}.end_time AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "machine_hours",
+          "sql": "{CUBE}.machine_hours",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "labor_hours",
+          "sql": "{CUBE}.labor_hours",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "notes",
+          "sql": "{CUBE}.notes",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": [
+        {
+          "name": "dim_work_order",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.work_order_key = {dim_work_order}.work_order_key"
+        },
+        {
+          "name": "dim_production_order",
+          "relationship": "many_to_one",
+          "sql": "{CUBE}.production_order_key = {dim_production_order}.production_order_key"
+        }
+      ]
+    },
+    {
+      "name": "dim_customer",
+      "title": "Customer",
+      "description": "A customer account that can place a quote or an order. Mastered in Sales.",
+      "node": "customer",
+      "vertical": "shared",
+      "sql_table": "gold_erp_mtdd.dim_customer",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "customer_key",
+          "sql": "{CUBE}.customer_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "customer_id",
+          "sql": "{CUBE}.customer_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_code",
+          "sql": "{CUBE}.customer_code",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "customer_name",
+          "sql": "{CUBE}.customer_name",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "customer_type",
+          "sql": "{CUBE}.customer_type",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "industry",
+          "sql": "{CUBE}.industry",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "contact_person",
+          "sql": "{CUBE}.contact_person",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "email",
+          "sql": "{CUBE}.email",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "phone_number",
+          "sql": "{CUBE}.phone_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "billing_address",
+          "sql": "{CUBE}.billing_address",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "shipping_address",
+          "sql": "{CUBE}.shipping_address",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "country",
+          "sql": "{CUBE}.country",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "tax_id",
+          "sql": "{CUBE}.tax_id",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "payment_terms",
+          "sql": "{CUBE}.payment_terms",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "account_manager_id",
+          "sql": "{CUBE}.account_manager_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "is_active",
+          "sql": "{CUBE}.is_active",
+          "type": "boolean",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_goods_receipt",
+      "title": "Goods receipt",
+      "description": "Goods physically received against a purchase order, into a warehouse.",
+      "node": "goods_receipt",
+      "vertical": "procurement",
+      "sql_table": "gold_erp_mtdd.dim_goods_receipt",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "goods_receipt_key",
+          "sql": "{CUBE}.goods_receipt_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "goods_receipt_id",
+          "sql": "{CUBE}.goods_receipt_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "po_id",
+          "sql": "{CUBE}.po_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_id",
+          "sql": "{CUBE}.vendor_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "gr_number",
+          "sql": "{CUBE}.gr_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "receipt_date",
+          "sql": "CAST({CUBE}.receipt_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "warehouse_id",
+          "sql": "{CUBE}.warehouse_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "received_by_user_id",
+          "sql": "{CUBE}.received_by_user_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "notes",
+          "sql": "{CUBE}.notes",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_invoice",
+      "title": "Customer invoice",
+      "description": "External invoiced revenue. Customer Invoices is the authoritative accounts-receivable document. The Sales Invoices table duplicates it.",
+      "node": "invoice",
+      "vertical": "shared",
+      "sql_table": "gold_erp_mtdd.dim_invoice",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "invoice_key",
+          "sql": "{CUBE}.invoice_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "customer_invoice_id",
+          "sql": "{CUBE}.customer_invoice_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_id",
+          "sql": "{CUBE}.customer_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "order_id",
+          "sql": "{CUBE}.order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "invoice_number",
+          "sql": "{CUBE}.invoice_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "invoice_date",
+          "sql": "CAST({CUBE}.invoice_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "due_date",
+          "sql": "CAST({CUBE}.due_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "subtotal",
+          "sql": "{CUBE}.subtotal",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "total_amount",
+          "sql": "{CUBE}.total_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "amount_collected",
+          "sql": "{CUBE}.amount_collected",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "outstanding_amount",
+          "sql": "{CUBE}.outstanding_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_item",
+      "title": "Item",
+      "description": "An item that can be quoted, ordered, invoiced, and stocked. Mastered on Inventory Items.",
+      "node": "item",
+      "vertical": "shared",
+      "sql_table": "gold_erp_mtdd.dim_item",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "item_key",
+          "sql": "{CUBE}.item_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "item_id",
+          "sql": "{CUBE}.item_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_code",
+          "sql": "{CUBE}.item_code",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "item_name",
+          "sql": "{CUBE}.item_name",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "item_category_id",
+          "sql": "{CUBE}.item_category_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "uom_id",
+          "sql": "{CUBE}.uom_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "barcode",
+          "sql": "{CUBE}.barcode",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "min_stock_level",
+          "sql": "{CUBE}.min_stock_level",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "max_stock_level",
+          "sql": "{CUBE}.max_stock_level",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "reorder_point",
+          "sql": "{CUBE}.reorder_point",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "lead_time_days",
+          "sql": "{CUBE}.lead_time_days",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "unit_cost",
+          "sql": "{CUBE}.unit_cost",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "is_serialized",
+          "sql": "{CUBE}.is_serialized",
+          "type": "boolean",
+          "primary_key": false
+        },
+        {
+          "name": "is_lot_tracked",
+          "sql": "{CUBE}.is_lot_tracked",
+          "type": "boolean",
+          "primary_key": false
+        },
+        {
+          "name": "is_active",
+          "sql": "{CUBE}.is_active",
+          "type": "boolean",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_legal_entity",
+      "title": "Legal entity",
+      "description": "The company that owns a transaction. Companies is the foundation master for multi-company tenancy.",
+      "node": "legal_entity",
+      "vertical": "shared",
+      "sql_table": "gold_erp_mtdd.dim_legal_entity",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "legal_entity_key",
+          "sql": "{CUBE}.legal_entity_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_code",
+          "sql": "{CUBE}.company_code",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "company_name",
+          "sql": "{CUBE}.company_name",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "tax_registration_no",
+          "sql": "{CUBE}.tax_registration_no",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "base_currency_code",
+          "sql": "{CUBE}.base_currency_code",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "country",
+          "sql": "{CUBE}.country",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "city",
+          "sql": "{CUBE}.city",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "address",
+          "sql": "{CUBE}.address",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "fiscal_year_start_month",
+          "sql": "{CUBE}.fiscal_year_start_month",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "is_active",
+          "sql": "{CUBE}.is_active",
+          "type": "boolean",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_order",
+      "title": "Sales order",
+      "description": "A booked commitment to a customer. Final order value exists before an invoice.",
+      "node": "order",
+      "vertical": "shared",
+      "sql_table": "gold_erp_mtdd.dim_order",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "order_key",
+          "sql": "{CUBE}.order_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "sales_order_id",
+          "sql": "{CUBE}.sales_order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_id",
+          "sql": "{CUBE}.customer_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quote_id",
+          "sql": "{CUBE}.quote_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "order_number",
+          "sql": "{CUBE}.order_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "order_date",
+          "sql": "CAST({CUBE}.order_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "required_delivery_date",
+          "sql": "CAST({CUBE}.required_delivery_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "delivery_address",
+          "sql": "{CUBE}.delivery_address",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "sales_rep_id",
+          "sql": "{CUBE}.sales_rep_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "subtotal",
+          "sql": "{CUBE}.subtotal",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "discount_amount",
+          "sql": "{CUBE}.discount_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "total_amount",
+          "sql": "{CUBE}.total_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "payment_terms",
+          "sql": "{CUBE}.payment_terms",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "approval_request_id",
+          "sql": "{CUBE}.approval_request_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_product",
+      "title": "Product",
+      "description": "A manufactured product. It extends an inventory item with its bill of materials and costs.",
+      "node": "product",
+      "vertical": "production",
+      "sql_table": "gold_erp_mtdd.dim_product",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "product_key",
+          "sql": "{CUBE}.product_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "product_id",
+          "sql": "{CUBE}.product_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_id",
+          "sql": "{CUBE}.item_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "product_code",
+          "sql": "{CUBE}.product_code",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "product_name",
+          "sql": "{CUBE}.product_name",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "product_category",
+          "sql": "{CUBE}.product_category",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "description",
+          "sql": "{CUBE}.description",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "unit_of_measure_id",
+          "sql": "{CUBE}.unit_of_measure_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "standard_cost",
+          "sql": "{CUBE}.standard_cost",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "list_price",
+          "sql": "{CUBE}.list_price",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "weight_kg",
+          "sql": "{CUBE}.weight_kg",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "lead_time_days",
+          "sql": "{CUBE}.lead_time_days",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "is_sellable",
+          "sql": "{CUBE}.is_sellable",
+          "type": "boolean",
+          "primary_key": false
+        },
+        {
+          "name": "is_purchasable",
+          "sql": "{CUBE}.is_purchasable",
+          "type": "boolean",
+          "primary_key": false
+        },
+        {
+          "name": "is_active",
+          "sql": "{CUBE}.is_active",
+          "type": "boolean",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_production_order",
+      "title": "Production order",
+      "description": "An order to make a product. A good is available when production completes it, not when sales promises it.",
+      "node": "production_order",
+      "vertical": "production",
+      "sql_table": "gold_erp_mtdd.dim_production_order",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "production_order_key",
+          "sql": "{CUBE}.production_order_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "production_order_id",
+          "sql": "{CUBE}.production_order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "product_id",
+          "sql": "{CUBE}.product_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "bom_id",
+          "sql": "{CUBE}.bom_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "order_number",
+          "sql": "{CUBE}.order_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "order_type",
+          "sql": "{CUBE}.order_type",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "planned_quantity",
+          "sql": "{CUBE}.planned_quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "completed_quantity",
+          "sql": "{CUBE}.completed_quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "scrapped_quantity",
+          "sql": "{CUBE}.scrapped_quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "planned_start_date",
+          "sql": "CAST({CUBE}.planned_start_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "planned_end_date",
+          "sql": "CAST({CUBE}.planned_end_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "actual_start_date",
+          "sql": "CAST({CUBE}.actual_start_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "actual_end_date",
+          "sql": "CAST({CUBE}.actual_end_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "priority",
+          "sql": "{CUBE}.priority",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_purchase_order",
+      "title": "Purchase order",
+      "description": "A commitment to buy from a vendor. The purchase belongs to the entity that buys.",
+      "node": "purchase_order",
+      "vertical": "procurement",
+      "sql_table": "gold_erp_mtdd.dim_purchase_order",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "purchase_order_key",
+          "sql": "{CUBE}.purchase_order_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "purchase_order_id",
+          "sql": "{CUBE}.purchase_order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_id",
+          "sql": "{CUBE}.vendor_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "requisition_id",
+          "sql": "{CUBE}.requisition_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "po_number",
+          "sql": "{CUBE}.po_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "po_date",
+          "sql": "CAST({CUBE}.po_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "delivery_date",
+          "sql": "CAST({CUBE}.delivery_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "delivery_address",
+          "sql": "{CUBE}.delivery_address",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "subtotal",
+          "sql": "{CUBE}.subtotal",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "total_amount",
+          "sql": "{CUBE}.total_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "payment_terms",
+          "sql": "{CUBE}.payment_terms",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "notes",
+          "sql": "{CUBE}.notes",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "approved_by_user_id",
+          "sql": "{CUBE}.approved_by_user_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "approval_request_id",
+          "sql": "{CUBE}.approval_request_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_purchase_order_line",
+      "title": "Purchase order line",
+      "description": "One item on a purchase order, with the quantity ordered and the quantity received so far.",
+      "node": "purchase_order_line",
+      "vertical": "procurement",
+      "sql_table": "gold_erp_mtdd.dim_purchase_order_line",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "purchase_order_line_key",
+          "sql": "{CUBE}.purchase_order_line_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "purchase_order_line_id",
+          "sql": "{CUBE}.purchase_order_line_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "purchase_order_id",
+          "sql": "{CUBE}.purchase_order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "line_number",
+          "sql": "{CUBE}.line_number",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "item_id",
+          "sql": "{CUBE}.item_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "description",
+          "sql": "{CUBE}.description",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "uom_id",
+          "sql": "{CUBE}.uom_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity",
+          "sql": "{CUBE}.quantity",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "unit_price",
+          "sql": "{CUBE}.unit_price",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "discount_percent",
+          "sql": "{CUBE}.discount_percent",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_code_id",
+          "sql": "{CUBE}.tax_code_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "line_total",
+          "sql": "{CUBE}.line_total",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quantity_received",
+          "sql": "{CUBE}.quantity_received",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "expected_date",
+          "sql": "CAST({CUBE}.expected_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_quote",
+      "title": "Sales quote",
+      "description": "A quotation addressed to a customer. Quote-to-order is a sales fact, and it is not yet booked revenue.",
+      "node": "quote",
+      "vertical": "sales",
+      "sql_table": "gold_erp_mtdd.dim_quote",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "quote_key",
+          "sql": "{CUBE}.quote_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "sales_quote_id",
+          "sql": "{CUBE}.sales_quote_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "customer_id",
+          "sql": "{CUBE}.customer_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "quote_number",
+          "sql": "{CUBE}.quote_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "quote_date",
+          "sql": "CAST({CUBE}.quote_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "valid_until",
+          "sql": "CAST({CUBE}.valid_until AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "sales_rep_id",
+          "sql": "{CUBE}.sales_rep_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "subtotal",
+          "sql": "{CUBE}.subtotal",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "discount_amount",
+          "sql": "{CUBE}.discount_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "total_amount",
+          "sql": "{CUBE}.total_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "notes",
+          "sql": "{CUBE}.notes",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_vendor",
+      "title": "Vendor",
+      "description": "A supplier, service provider, or contractor that a legal entity buys from.",
+      "node": "vendor",
+      "vertical": "procurement",
+      "sql_table": "gold_erp_mtdd.dim_vendor",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "vendor_key",
+          "sql": "{CUBE}.vendor_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "vendor_id",
+          "sql": "{CUBE}.vendor_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_code",
+          "sql": "{CUBE}.vendor_code",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_name",
+          "sql": "{CUBE}.vendor_name",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_type",
+          "sql": "{CUBE}.vendor_type",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "contact_person",
+          "sql": "{CUBE}.contact_person",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "email",
+          "sql": "{CUBE}.email",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "phone_number",
+          "sql": "{CUBE}.phone_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "address",
+          "sql": "{CUBE}.address",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "country",
+          "sql": "{CUBE}.country",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "tax_id",
+          "sql": "{CUBE}.tax_id",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "payment_terms",
+          "sql": "{CUBE}.payment_terms",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "bank_account",
+          "sql": "{CUBE}.bank_account",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "iban",
+          "sql": "{CUBE}.iban",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "credit_limit",
+          "sql": "{CUBE}.credit_limit",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "is_active",
+          "sql": "{CUBE}.is_active",
+          "type": "boolean",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_vendor_invoice",
+      "title": "Vendor invoice",
+      "description": "A bill from a vendor against a purchase order. Its outstanding amount is a balance, not a flow.",
+      "node": "vendor_invoice",
+      "vertical": "finance",
+      "sql_table": "gold_erp_mtdd.dim_vendor_invoice",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "vendor_invoice_key",
+          "sql": "{CUBE}.vendor_invoice_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "vendor_invoice_id",
+          "sql": "{CUBE}.vendor_invoice_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "vendor_id",
+          "sql": "{CUBE}.vendor_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "po_id",
+          "sql": "{CUBE}.po_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "invoice_number",
+          "sql": "{CUBE}.invoice_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "invoice_date",
+          "sql": "CAST({CUBE}.invoice_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "due_date",
+          "sql": "CAST({CUBE}.due_date AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "subtotal",
+          "sql": "{CUBE}.subtotal",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "tax_amount",
+          "sql": "{CUBE}.tax_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "total_amount",
+          "sql": "{CUBE}.total_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "amount_paid",
+          "sql": "{CUBE}.amount_paid",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "outstanding_amount",
+          "sql": "{CUBE}.outstanding_amount",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "currency",
+          "sql": "{CUBE}.currency",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_warehouse",
+      "title": "Warehouse",
+      "description": "A place that holds stock, owned by one legal entity.",
+      "node": "warehouse",
+      "vertical": "inventory",
+      "sql_table": "gold_erp_mtdd.dim_warehouse",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "warehouse_key",
+          "sql": "{CUBE}.warehouse_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "warehouse_id",
+          "sql": "{CUBE}.warehouse_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "warehouse_code",
+          "sql": "{CUBE}.warehouse_code",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "warehouse_name",
+          "sql": "{CUBE}.warehouse_name",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "warehouse_type",
+          "sql": "{CUBE}.warehouse_type",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "address",
+          "sql": "{CUBE}.address",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "city",
+          "sql": "{CUBE}.city",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "country",
+          "sql": "{CUBE}.country",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "manager_id",
+          "sql": "{CUBE}.manager_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "capacity_sqm",
+          "sql": "{CUBE}.capacity_sqm",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "is_active",
+          "sql": "{CUBE}.is_active",
+          "type": "boolean",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    },
+    {
+      "name": "dim_work_order",
+      "title": "Work order",
+      "description": "Work on the shop floor. The table also holds maintenance work orders; only those with a production order belong to production.",
+      "node": "work_order",
+      "vertical": "production",
+      "sql_table": "gold_erp_mtdd.dim_work_order",
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "work_order_key",
+          "sql": "{CUBE}.work_order_key",
+          "type": "number",
+          "primary_key": true
+        },
+        {
+          "name": "work_order_id",
+          "sql": "{CUBE}.work_order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "company_id",
+          "sql": "{CUBE}.company_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "production_order_id",
+          "sql": "{CUBE}.production_order_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "routing_id",
+          "sql": "{CUBE}.routing_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "asset_id",
+          "sql": "{CUBE}.asset_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "maintenance_type_id",
+          "sql": "{CUBE}.maintenance_type_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "wo_number",
+          "sql": "{CUBE}.wo_number",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "requested_by",
+          "sql": "{CUBE}.requested_by",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "assigned_to_id",
+          "sql": "{CUBE}.assigned_to_id",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "priority",
+          "sql": "{CUBE}.priority",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "description",
+          "sql": "{CUBE}.description",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "scheduled_start",
+          "sql": "CAST({CUBE}.scheduled_start AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "actual_start",
+          "sql": "CAST({CUBE}.actual_start AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "actual_end",
+          "sql": "CAST({CUBE}.actual_end AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "labor_hours",
+          "sql": "{CUBE}.labor_hours",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "parts_cost",
+          "sql": "{CUBE}.parts_cost",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "total_cost",
+          "sql": "{CUBE}.total_cost",
+          "type": "number",
+          "primary_key": false
+        },
+        {
+          "name": "status",
+          "sql": "{CUBE}.status",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "closure_notes",
+          "sql": "{CUBE}.closure_notes",
+          "type": "string",
+          "primary_key": false
+        },
+        {
+          "name": "created_at",
+          "sql": "CAST({CUBE}.created_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "CAST({CUBE}.updated_at AS TIMESTAMP)",
+          "type": "time",
+          "primary_key": false
+        },
+        {
+          "name": "created_by_user_id",
+          "sql": "{CUBE}.created_by_user_id",
+          "type": "number",
+          "primary_key": false
+        }
+      ],
+      "joins": []
+    }
+  ]
+}

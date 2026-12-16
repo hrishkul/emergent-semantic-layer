@@ -119,13 +119,15 @@ def _workbook() -> Path | None:
     return next((path for path in candidates if path.is_file()), None)
 
 
-def test_hand_written_links_cite_real_passages() -> None:
+@pytest.mark.parametrize("version", ["", "_v2"])
+def test_hand_written_links_cite_real_passages(version) -> None:
     workbook = _workbook()
     if workbook is None:
         pytest.skip("schema workbook is not on this machine")
     passages = {(p.sheet, p.locator) for p in passages_from_docs(read_docs(workbook))}
-    ontology = parse_ontology(ONTOLOGY_PATH.read_bytes())
-    registry = parse_kpi_registry(REGISTRY_PATH.read_bytes())
+    specs = ONTOLOGY_PATH.parent
+    ontology = parse_ontology((specs / f"ontology_erp_mtdd{version}.json").read_bytes())
+    registry = parse_kpi_registry((specs / f"kpi_registry_erp_mtdd{version}.json").read_bytes())
     cited = [
         (link.sheet, link.locator)
         for node in ontology.nodes

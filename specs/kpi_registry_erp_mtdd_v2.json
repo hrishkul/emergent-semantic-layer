@@ -1,0 +1,347 @@
+{
+  "schema_version": 2,
+  "name": "erp-mtdd",
+  "ontology_name": "erp-mtdd",
+  "kpis": [
+    {
+      "id": "booked_value",
+      "name": "Booked value",
+      "description": "Final order value on the sales order. It exists when the order is booked, before an invoice.",
+      "node": "order",
+      "aggregation": "sum",
+      "measure": {
+        "table": "sales_orders",
+        "column": "Total_Amount"
+      },
+      "grain": "one sales order",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Sales Orders.Total_Amount"
+        }
+      ],
+      "vertical": "sales",
+      "additivity": "additive"
+    },
+    {
+      "id": "invoiced_revenue",
+      "name": "Invoiced revenue",
+      "description": "Line amount on the accounts-receivable invoice. This is external invoiced revenue, not booked value.",
+      "node": "invoice_line",
+      "aggregation": "sum",
+      "measure": {
+        "table": "customer_invoice_lines",
+        "column": "Line_Total"
+      },
+      "grain": "one customer invoice line",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Customer Invoice Lines.Line_Total"
+        }
+      ],
+      "vertical": "sales",
+      "additivity": "additive"
+    },
+    {
+      "id": "quoted_value",
+      "name": "Quoted value",
+      "description": "Final quote value. A quote is not a booked order and not an invoice.",
+      "node": "quote",
+      "aggregation": "sum",
+      "measure": {
+        "table": "sales_quotes",
+        "column": "Total_Amount"
+      },
+      "grain": "one sales quote",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Sales Quotes.Total_Amount"
+        }
+      ],
+      "vertical": "sales",
+      "additivity": "additive"
+    },
+    {
+      "id": "cash_collected",
+      "name": "Cash collected",
+      "description": "Cash received from customers. It settles receivables; it is not revenue.",
+      "node": "receipt",
+      "aggregation": "sum",
+      "measure": {
+        "table": "receipts",
+        "column": "Amount_Received"
+      },
+      "grain": "one customer receipt",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Receipts.Amount_Received"
+        }
+      ],
+      "vertical": "finance",
+      "additivity": "additive"
+    },
+    {
+      "id": "receivables_outstanding",
+      "name": "Receivables outstanding",
+      "description": "Unpaid balance on customer invoices, as of the extract. A balance: it adds up across invoices, not across time.",
+      "node": "invoice",
+      "aggregation": "sum",
+      "measure": {
+        "table": "customer_invoices",
+        "column": "Outstanding_Amount"
+      },
+      "grain": "one customer invoice",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Customer Invoices.Outstanding_Amount"
+        }
+      ],
+      "vertical": "finance",
+      "additivity": "snapshot"
+    },
+    {
+      "id": "vendor_invoiced_amount",
+      "name": "Vendor invoiced amount",
+      "description": "Line amount on vendor invoices. The buyer's cost.",
+      "node": "vendor_invoice_line",
+      "aggregation": "sum",
+      "measure": {
+        "table": "vendor_invoice_lines",
+        "column": "Line_Total"
+      },
+      "grain": "one vendor invoice line",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Vendor Invoice Lines.Line_Total"
+        }
+      ],
+      "vertical": "finance",
+      "additivity": "additive"
+    },
+    {
+      "id": "payments_made",
+      "name": "Payments made",
+      "description": "Cash paid to vendors. It settles payables.",
+      "node": "payment",
+      "aggregation": "sum",
+      "measure": {
+        "table": "payments",
+        "column": "Amount_Paid"
+      },
+      "grain": "one payment to a vendor",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Payments.Amount_Paid"
+        }
+      ],
+      "vertical": "finance",
+      "additivity": "additive"
+    },
+    {
+      "id": "payables_outstanding",
+      "name": "Payables outstanding",
+      "description": "Unpaid balance on vendor invoices, as of the extract. A balance: it adds up across invoices, not across time.",
+      "node": "vendor_invoice",
+      "aggregation": "sum",
+      "measure": {
+        "table": "vendor_invoices",
+        "column": "Outstanding_Amount"
+      },
+      "grain": "one vendor invoice",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Vendor Invoices.Outstanding_Amount"
+        }
+      ],
+      "vertical": "finance",
+      "additivity": "snapshot"
+    },
+    {
+      "id": "stock_on_hand",
+      "name": "Stock on hand",
+      "description": "Physical quantity on hand, as of the extract. A balance: it adds up across bins and warehouses, not across time. Units differ by item, so compare within an item.",
+      "node": "stock",
+      "aggregation": "sum",
+      "measure": {
+        "table": "stock_levels",
+        "column": "Quantity_On_Hand"
+      },
+      "grain": "one item at a warehouse bin",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Stock Levels.Quantity_On_Hand"
+        }
+      ],
+      "vertical": "inventory",
+      "additivity": "snapshot"
+    },
+    {
+      "id": "net_units_moved",
+      "name": "Net units moved",
+      "description": "Signed quantity of stock movements: positive in, negative out. The flow behind stock on hand.",
+      "node": "stock_movement",
+      "aggregation": "sum",
+      "measure": {
+        "table": "stock_movements",
+        "column": "Quantity"
+      },
+      "grain": "one stock movement",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Stock Movements.Quantity"
+        }
+      ],
+      "vertical": "inventory",
+      "additivity": "additive"
+    },
+    {
+      "id": "movement_cost",
+      "name": "Movement cost",
+      "description": "Cost of stock movements at the unit cost when they moved, signed like the quantity: positive in, negative out.",
+      "node": "stock_movement",
+      "aggregation": "sum",
+      "measure": {
+        "table": "stock_movements",
+        "column": "Total_Cost"
+      },
+      "grain": "one stock movement",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Stock Movements.Total_Cost"
+        }
+      ],
+      "vertical": "inventory",
+      "additivity": "additive"
+    },
+    {
+      "id": "ordered_value",
+      "name": "Ordered value",
+      "description": "Line amount on purchase orders. A commitment to buy, before receipt or vendor invoice.",
+      "node": "purchase_order_line",
+      "aggregation": "sum",
+      "measure": {
+        "table": "purchase_order_lines",
+        "column": "Line_Total"
+      },
+      "grain": "one purchase order line",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Purchase Order Lines.Line_Total"
+        }
+      ],
+      "vertical": "procurement",
+      "additivity": "additive"
+    },
+    {
+      "id": "units_accepted",
+      "name": "Units accepted",
+      "description": "Quantity received and accepted into stock.",
+      "node": "goods_receipt_line",
+      "aggregation": "sum",
+      "measure": {
+        "table": "goods_receipt_lines",
+        "column": "Quantity_Accepted"
+      },
+      "grain": "one goods receipt line",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Goods Receipt Lines.Quantity_Accepted"
+        }
+      ],
+      "vertical": "procurement",
+      "additivity": "additive"
+    },
+    {
+      "id": "units_rejected",
+      "name": "Units rejected",
+      "description": "Quantity received and rejected on inspection.",
+      "node": "goods_receipt_line",
+      "aggregation": "sum",
+      "measure": {
+        "table": "goods_receipt_lines",
+        "column": "Quantity_Rejected"
+      },
+      "grain": "one goods receipt line",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Goods Receipt Lines.Quantity_Rejected"
+        }
+      ],
+      "vertical": "procurement",
+      "additivity": "additive"
+    },
+    {
+      "id": "units_completed",
+      "name": "Units completed",
+      "description": "Quantity production completed. Finished goods, not booked demand.",
+      "node": "production_order",
+      "aggregation": "sum",
+      "measure": {
+        "table": "production_orders",
+        "column": "Completed_Quantity"
+      },
+      "grain": "one production order",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Production Orders.Completed_Quantity"
+        }
+      ],
+      "vertical": "production",
+      "additivity": "additive"
+    },
+    {
+      "id": "units_scrapped",
+      "name": "Units scrapped",
+      "description": "Quantity scrapped on production orders.",
+      "node": "production_order",
+      "aggregation": "sum",
+      "measure": {
+        "table": "production_orders",
+        "column": "Scrapped_Quantity"
+      },
+      "grain": "one production order",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Production Orders.Scrapped_Quantity"
+        }
+      ],
+      "vertical": "production",
+      "additivity": "additive"
+    },
+    {
+      "id": "units_produced",
+      "name": "Units produced",
+      "description": "Output logged on the shop floor against work orders.",
+      "node": "production_log",
+      "aggregation": "sum",
+      "measure": {
+        "table": "production_logs",
+        "column": "Quantity_Produced"
+      },
+      "grain": "one production log entry",
+      "documents": [
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Production Logs.Quantity_Produced"
+        }
+      ],
+      "vertical": "production",
+      "additivity": "additive"
+    }
+  ]
+}

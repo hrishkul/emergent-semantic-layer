@@ -1,0 +1,111 @@
+# Services on esl-vm. infra/vm/deploy.sh writes the .env this file reads:
+# image tag and registry, project, bucket, and the secrets from Secret Manager.
+# Ports are open on the VM; the firewall admits only IAP tunnels unless
+# ingress_cidrs is set in Terraform.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: esl
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: esl
+    volumes:
+      - /mnt/esl-data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U esl -d esl"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    image: ${ESL_REGISTRY}/esl-api:${ESL_TAG}
+    restart: unless-stopped
+    environment: &control-plane
+      DATABASE_URL: postgresql://esl:${POSTGRES_PASSWORD}@postgres:5432/esl
+      ARTIFACT_BACKEND: s3
+      S3_ENDPOINT: https://storage.googleapis.com
+      S3_BUCKET: ${S3_BUCKET}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_REGION: auto
+    ports:
+      - "8091:8091"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Reads BigQuery as the VM's service account, through the metadata server.
+  cube:
+    image: ${ESL_REGISTRY}/esl-cube:${ESL_TAG}
+    restart: unless-stopped
+    environment:
+      CUBEJS_DB_TYPE: bigquery
+      CUBEJS_DB_BQ_PROJECT_ID: ${BQ_PROJECT}
+      CUBEJS_DB_BQ_LOCATION: ${BQ_LOCATION}
+      CUBEJS_API_SECRET: ${CUBE_API_SECRET}
+      CUBEJS_DEV_MODE: "false"
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: memory
+      CUBEJS_PG_SQL_PORT: "15432"
+      CUBEJS_SQL_USER: cube
+      CUBEJS_SQL_PASSWORD: ${CUBE_SQL_PASSWORD}
+      CUBESQL_SQL_PUSH_DOWN: "false"
+    ports:
+      - "4000:4000"
+      - "15432:15432"
+
+  superset:
+    image: ${ESL_REGISTRY}/esl-superset:${ESL_TAG}
+    restart: unless-stopped
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD}
+    command:
+      - sh
+      - -c
+      - >-
+        superset db upgrade &&
+        (superset fab create-admin --username admin --firstname ESL --lastname Admin
+        --email admin@esl.local --password "$$SUPERSET_ADMIN_PASSWORD" || true) &&
+        superset init &&
+        /usr/bin/run-server.sh
+    volumes:
+      - /mnt/esl-data/superset:/app/superset_home
+    ports:
+      - "8088:8088"
+
+  mcp:
+    image: ${ESL_REGISTRY}/esl-api:${ESL_TAG}
+    restart: unless-stopped
+    command: ["python", "-m", "esl.mcp_server", "--http", "8765"]
+    environment:
+      ESL_MCP_HOST: 0.0.0.0
+      ESL_CUBE_URL: http://cube:4000
+      ESL_CUBE_SECRET: ${CUBE_API_SECRET}
+      ESL_CUBE_MANIFEST: /app/cube/cube_manifest.json
+    ports:
+      - "8765:8765"
+    depends_on:
+      - cube
+
+  # Jobs, run on demand: docker compose -p esl --profile jobs run --rm dbt
+  pipeline:
+    profiles: ["jobs"]
+    image: ${ESL_REGISTRY}/esl-pipeline:${ESL_TAG}
+    command: ["python", "-m", "esl.pipeline"]
+    environment:
+      <<: *control-plane
+      BQ_PROJECT: ${BQ_PROJECT}
+      BQ_DATASET: bronze_erp_mtdd
+      BQ_LOCATION: ${BQ_LOCATION}
+      ESL_API_URL: http://api:8091
+      ESL_ACTOR: pipeline
+
+  dbt:
+    profiles: ["jobs"]
+    image: ${ESL_REGISTRY}/esl-dbt:${ESL_TAG}
+    environment:
+      ESL_DBT_TARGET: bigquery
+      BQ_PROJECT: ${BQ_PROJECT}
+      BQ_LOCATION: ${BQ_LOCATION}

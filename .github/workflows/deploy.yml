@@ -1,11 +1,11 @@
 name: deploy
 
-# Builds the API image and deploys it to the control-plane VM after CI passes on
-# main, or when run by hand from the Actions tab. It does nothing until
-# scripts/gcp_setup.py has run and the repository variables it prints are set
-# (see SETUP.md). Sign-in is through Workload Identity Federation: no key is
-# stored anywhere. Deploying sets the VM's `esl-image` metadata key; a watcher
-# on the VM pulls that image and restarts the API (deploy/gcp/vm-startup.sh).
+# Builds the five images, pushes them to Artifact Registry tagged with the
+# commit, and moves esl-vm's image tag. The VM pulls and restarts within a
+# minute and reports the tag back as a guest attribute, which this waits for.
+# Runs after ci passes on main, or by hand on main. Needs the repository
+# variables that `terraform output github_variables` prints (see SETUP.md).
+# Sign-in is Workload Identity Federation: no key is stored anywhere.
 
 on:
   workflow_run:
@@ -29,33 +29,49 @@ jobs:
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
-      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_AR_REPOSITORY }}
+      TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+      VM: ${{ vars.ESL_VM_NAME }}
+      ZONE: ${{ vars.GCP_ZONE }}
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.SHA }}
-
+          ref: ${{ env.TAG }}
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
-
       - uses: google-github-actions/setup-gcloud@v2
-
-      - name: Build and push the API image
+      - run: gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+      - name: Build and push images
         run: |
-          IMAGE="$REGISTRY/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_AR_REPOSITORY }}/api:$SHA"
-          gcloud auth configure-docker "$REGISTRY" --quiet
-          docker build -t "$IMAGE" .
-          docker push "$IMAGE"
-          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
-
-      - name: Point the VM at the new image
+          set -euo pipefail
+          build() {
+            docker build -t "$REGISTRY/$1:$TAG" -f "$2" "$3"
+            docker push "$REGISTRY/$1:$TAG"
+          }
+          build esl-api Dockerfile .
+          build esl-pipeline Dockerfile.pipeline .
+          build esl-dbt Dockerfile.dbt .
+          build esl-cube deploy/cube/Dockerfile .
+          build esl-superset deploy/superset/Dockerfile deploy/superset
+      - name: Point esl-vm at the new tag
         run: |
-          gcloud compute instances add-metadata "${{ vars.ESL_VM_NAME }}" \
-            --project="${{ vars.GCP_PROJECT_ID }}" \
-            --zone="${{ vars.GCP_ZONE }}" \
-            --metadata="esl-image=$IMAGE"
-          echo "The VM pulls $IMAGE and restarts the API within a minute."
+          gcloud compute instances add-metadata "$VM" --project "$PROJECT" --zone "$ZONE" \
+            --metadata "esl-image-tag=$TAG"
+      - name: Wait for esl-vm to report the tag
+        run: |
+          for i in $(seq 1 40); do
+            deployed=$(gcloud compute instances get-guest-attributes "$VM" --project "$PROJECT" \
+              --zone "$ZONE" --query-path=esl/deployed-tag --format='value(value)' 2>/dev/null || true)
+            if [ "$deployed" = "$TAG" ]; then
+              echo "esl-vm is running $TAG"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "esl-vm did not report $TAG within 20 minutes (last: ${deployed:-none})" >&2
+          exit 1

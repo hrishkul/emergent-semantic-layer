@@ -12,6 +12,7 @@ from opentelemetry.sdk.trace.export import SpanExporter
 from psycopg.errors import ForeignKeyViolation
 from pydantic import BaseModel, ConfigDict, Field
 
+from esl.cube import parse_cube_manifest
 from esl.db import connect
 from esl.debate import DebateSpecError, parse_debate_spec
 from esl.kpi import parse_kpi_registry
@@ -33,6 +34,7 @@ JSON_PARSERS = {
     "debate_spec": parse_debate_spec,
     "ontology": parse_ontology,
     "kpi_registry": parse_kpi_registry,
+    "cube_manifest": parse_cube_manifest,
 }
 
 Kind = Literal[

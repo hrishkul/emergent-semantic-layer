@@ -1,0 +1,1287 @@
+{
+  "schema_version": 2,
+  "name": "erp-mtdd",
+  "slices": [
+    "sales",
+    "finance",
+    "inventory",
+    "procurement",
+    "production"
+  ],
+  "shared_foundation": true,
+  "nodes": [
+    {
+      "id": "legal_entity",
+      "name": "Legal entity",
+      "description": "The company that owns a transaction. Companies is the foundation master for multi-company tenancy.",
+      "grain": "one row per company",
+      "tables": [
+        {
+          "name": "companies",
+          "source_name": "Companies",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Companies"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Companies.Company_ID"
+        }
+      ],
+      "vertical": "shared"
+    },
+    {
+      "id": "customer",
+      "name": "Customer",
+      "description": "A customer account that can place a quote or an order. Mastered in Sales.",
+      "grain": "one row per customer",
+      "tables": [
+        {
+          "name": "customers",
+          "source_name": "Customers",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Customers"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Customers.Customer_ID"
+        }
+      ],
+      "vertical": "shared"
+    },
+    {
+      "id": "item",
+      "name": "Item",
+      "description": "An item that can be quoted, ordered, invoiced, and stocked. Mastered on Inventory Items.",
+      "grain": "one row per item",
+      "tables": [
+        {
+          "name": "inventory_items",
+          "source_name": "Inventory Items",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Inventory Items"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Inventory Items.Item_ID"
+        }
+      ],
+      "vertical": "shared"
+    },
+    {
+      "id": "stock",
+      "name": "Stock",
+      "description": "Quantity on hand for an item in a warehouse bin. Stock moves on shipment and receipt, not when an order is booked.",
+      "grain": "one row per item at a warehouse bin",
+      "tables": [
+        {
+          "name": "stock_levels",
+          "source_name": "Stock Levels",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Stock Levels"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Stock Levels.Quantity_On_Hand"
+        }
+      ],
+      "vertical": "shared"
+    },
+    {
+      "id": "quote",
+      "name": "Sales quote",
+      "description": "A quotation addressed to a customer. Quote-to-order is a sales fact, and it is not yet booked revenue.",
+      "grain": "one row per sales quote",
+      "tables": [
+        {
+          "name": "sales_quotes",
+          "source_name": "Sales Quotes",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Sales Quotes"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Sales Quotes.Total_Amount"
+        }
+      ],
+      "vertical": "sales"
+    },
+    {
+      "id": "order",
+      "name": "Sales order",
+      "description": "A booked commitment to a customer. Final order value exists before an invoice.",
+      "grain": "one row per sales order",
+      "tables": [
+        {
+          "name": "sales_orders",
+          "source_name": "Sales Orders",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Sales Orders"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Sales Orders.Total_Amount"
+        }
+      ],
+      "vertical": "shared"
+    },
+    {
+      "id": "order_line",
+      "name": "Sales order line",
+      "description": "One item on a sales order, with the quantity and the line amount.",
+      "grain": "one row per sales order line",
+      "tables": [
+        {
+          "name": "sales_order_lines",
+          "source_name": "Sales Order Lines",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Sales Order Lines"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Sales Order Lines.Line_Total"
+        }
+      ],
+      "vertical": "sales"
+    },
+    {
+      "id": "invoice",
+      "name": "Customer invoice",
+      "description": "External invoiced revenue. Customer Invoices is the authoritative accounts-receivable document. The Sales Invoices table duplicates it.",
+      "grain": "one row per customer invoice",
+      "tables": [
+        {
+          "name": "customer_invoices",
+          "source_name": "Customer Invoices",
+          "role": "authoritative"
+        },
+        {
+          "name": "invoices",
+          "source_name": "Invoices",
+          "role": "duplicate"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Customer Invoices"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Invoices.Customer_Invoice_ID"
+        },
+        {
+          "sheet": "Relationships",
+          "locator": "Invoices.Customer_Invoice_ID -> Customer Invoices.Customer_Invoice_ID"
+        }
+      ],
+      "vertical": "shared"
+    },
+    {
+      "id": "invoice_line",
+      "name": "Customer invoice line",
+      "description": "One item on a customer invoice. Line total is quantity times unit price, less discount, plus tax.",
+      "grain": "one row per customer invoice line",
+      "tables": [
+        {
+          "name": "customer_invoice_lines",
+          "source_name": "Customer Invoice Lines",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Customer Invoice Lines"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Customer Invoice Lines.Line_Total"
+        }
+      ],
+      "vertical": "sales"
+    },
+    {
+      "id": "receipt",
+      "name": "Customer receipt",
+      "description": "Cash received from a customer against an invoice. A receipt settles a receivable; it is not revenue.",
+      "grain": "one row per customer receipt",
+      "tables": [
+        {
+          "name": "receipts",
+          "source_name": "Receipts",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Receipts"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Receipts.Amount_Received"
+        }
+      ],
+      "vertical": "finance"
+    },
+    {
+      "id": "vendor_invoice",
+      "name": "Vendor invoice",
+      "description": "A bill from a vendor against a purchase order. Its outstanding amount is a balance, not a flow.",
+      "grain": "one row per vendor invoice",
+      "tables": [
+        {
+          "name": "vendor_invoices",
+          "source_name": "Vendor Invoices",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Vendor Invoices"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Vendor Invoices.Outstanding_Amount"
+        }
+      ],
+      "vertical": "finance"
+    },
+    {
+      "id": "vendor_invoice_line",
+      "name": "Vendor invoice line",
+      "description": "One item on a vendor invoice. The buyer's cost, not the seller's revenue.",
+      "grain": "one row per vendor invoice line",
+      "tables": [
+        {
+          "name": "vendor_invoice_lines",
+          "source_name": "Vendor Invoice Lines",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Vendor Invoice Lines"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Vendor Invoice Lines.Line_Total"
+        }
+      ],
+      "vertical": "finance"
+    },
+    {
+      "id": "payment",
+      "name": "Vendor payment",
+      "description": "Cash paid to a vendor against a vendor invoice. A payment settles a payable.",
+      "grain": "one row per payment to a vendor",
+      "tables": [
+        {
+          "name": "payments",
+          "source_name": "Payments",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Payments"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Payments.Amount_Paid"
+        }
+      ],
+      "vertical": "finance"
+    },
+    {
+      "id": "warehouse",
+      "name": "Warehouse",
+      "description": "A place that holds stock, owned by one legal entity.",
+      "grain": "one row per warehouse",
+      "tables": [
+        {
+          "name": "warehouses",
+          "source_name": "Warehouses",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Warehouses"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Warehouses.Warehouse_Name"
+        }
+      ],
+      "vertical": "inventory"
+    },
+    {
+      "id": "stock_movement",
+      "name": "Stock movement",
+      "description": "A change in stock: receipt, issue, transfer, adjustment, or return. Positive moves stock in, negative moves it out. Stock moves on shipment and receipt, not when an order is booked. This is the flow that changes the Stock Levels balance.",
+      "grain": "one row per stock movement",
+      "tables": [
+        {
+          "name": "stock_movements",
+          "source_name": "Stock Movements",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Stock Movements"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Stock Movements.Quantity"
+        }
+      ],
+      "vertical": "inventory"
+    },
+    {
+      "id": "vendor",
+      "name": "Vendor",
+      "description": "A supplier, service provider, or contractor that a legal entity buys from.",
+      "grain": "one row per vendor",
+      "tables": [
+        {
+          "name": "vendors",
+          "source_name": "Vendors",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Vendors"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Vendors.Vendor_Name"
+        }
+      ],
+      "vertical": "procurement"
+    },
+    {
+      "id": "purchase_order",
+      "name": "Purchase order",
+      "description": "A commitment to buy from a vendor. The purchase belongs to the entity that buys.",
+      "grain": "one row per purchase order",
+      "tables": [
+        {
+          "name": "purchase_orders",
+          "source_name": "Purchase Orders",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Purchase Orders"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Purchase Orders.Total_Amount"
+        }
+      ],
+      "vertical": "procurement"
+    },
+    {
+      "id": "purchase_order_line",
+      "name": "Purchase order line",
+      "description": "One item on a purchase order, with the quantity ordered and the quantity received so far.",
+      "grain": "one row per purchase order line",
+      "tables": [
+        {
+          "name": "purchase_order_lines",
+          "source_name": "Purchase Order Lines",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Purchase Order Lines"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Purchase Order Lines.Line_Total"
+        }
+      ],
+      "vertical": "procurement"
+    },
+    {
+      "id": "goods_receipt",
+      "name": "Goods receipt",
+      "description": "Goods physically received against a purchase order, into a warehouse.",
+      "grain": "one row per goods receipt",
+      "tables": [
+        {
+          "name": "goods_receipts",
+          "source_name": "Goods Receipts",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Goods Receipts"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Goods Receipts.Receipt_Date"
+        }
+      ],
+      "vertical": "procurement"
+    },
+    {
+      "id": "goods_receipt_line",
+      "name": "Goods receipt line",
+      "description": "One item received against a purchase order line, split into accepted and rejected quantity.",
+      "grain": "one row per goods receipt line",
+      "tables": [
+        {
+          "name": "goods_receipt_lines",
+          "source_name": "Goods Receipt Lines",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Goods Receipt Lines"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Goods Receipt Lines.Quantity_Accepted"
+        }
+      ],
+      "vertical": "procurement"
+    },
+    {
+      "id": "product",
+      "name": "Product",
+      "description": "A manufactured product. It extends an inventory item with its bill of materials and costs.",
+      "grain": "one row per product",
+      "tables": [
+        {
+          "name": "product_catalog",
+          "source_name": "Product Catalog",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Product Catalog"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Product Catalog.Item_ID"
+        }
+      ],
+      "vertical": "production"
+    },
+    {
+      "id": "production_order",
+      "name": "Production order",
+      "description": "An order to make a product. A good is available when production completes it, not when sales promises it.",
+      "grain": "one row per production order",
+      "tables": [
+        {
+          "name": "production_orders",
+          "source_name": "Production Orders",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Production Orders"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Production Orders.Completed_Quantity"
+        }
+      ],
+      "vertical": "production"
+    },
+    {
+      "id": "work_order",
+      "name": "Work order",
+      "description": "Work on the shop floor. The table also holds maintenance work orders; only those with a production order belong to production.",
+      "grain": "one row per work order",
+      "tables": [
+        {
+          "name": "work_orders",
+          "source_name": "Work Orders",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Work Orders"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Work Orders.Production_Order_ID"
+        }
+      ],
+      "vertical": "production"
+    },
+    {
+      "id": "production_log",
+      "name": "Production log",
+      "description": "Output and scrap logged against a work order on the shop floor.",
+      "grain": "one row per production log entry",
+      "tables": [
+        {
+          "name": "production_logs",
+          "source_name": "Production Logs",
+          "role": "authoritative"
+        }
+      ],
+      "documents": [
+        {
+          "sheet": "Table Index",
+          "locator": "Production Logs"
+        },
+        {
+          "sheet": "Column Dictionary",
+          "locator": "Production Logs.Quantity_Produced"
+        }
+      ],
+      "vertical": "production"
+    }
+  ],
+  "edges": [
+    {
+      "id": "customer_owned_by",
+      "source": "customer",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Customers.Company_ID is the legal entity that owns the customer account.",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Customers.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "item_owned_by",
+      "source": "item",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Inventory Items.Company_ID is the legal entity that owns the item.",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Inventory Items.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "stock_of_item",
+      "source": "stock",
+      "target": "item",
+      "name": "of_item",
+      "description": "Stock Levels.Item_ID is the item whose quantity is on hand.",
+      "column": "Item_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Stock Levels.Item_ID -> Inventory Items.Item_ID"
+        }
+      ]
+    },
+    {
+      "id": "stock_owned_by",
+      "source": "stock",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Stock Levels.Company_ID is the legal entity that holds the stock.",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Stock Levels.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "quote_addressed_to",
+      "source": "quote",
+      "target": "customer",
+      "name": "addressed_to",
+      "description": "Sales Quotes.Customer_ID is the customer the quote is addressed to.",
+      "column": "Customer_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Sales Quotes.Customer_ID -> Customers.Customer_ID"
+        }
+      ]
+    },
+    {
+      "id": "quote_owned_by",
+      "source": "quote",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Sales Quotes.Company_ID is the legal entity that issued the quote.",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Sales Quotes.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "order_placed_by",
+      "source": "order",
+      "target": "customer",
+      "name": "placed_by",
+      "description": "Sales Orders.Customer_ID is the customer placing the order.",
+      "column": "Customer_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Sales Orders.Customer_ID -> Customers.Customer_ID"
+        }
+      ]
+    },
+    {
+      "id": "order_owned_by",
+      "source": "order",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Sales Orders.Company_ID is the legal entity that books the order.",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Sales Orders.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "order_from_quote",
+      "source": "order",
+      "target": "quote",
+      "name": "from_quote",
+      "description": "Sales Orders.Quote_ID is the source quote when the order was converted.",
+      "column": "Quote_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Sales Orders.Quote_ID -> Sales Quotes.Sales_Quote_ID"
+        }
+      ]
+    },
+    {
+      "id": "order_line_of_order",
+      "source": "order_line",
+      "target": "order",
+      "name": "of_order",
+      "description": "Sales Order Lines.Sales_Order_ID is the parent sales order.",
+      "column": "Sales_Order_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Sales Order Lines.Sales_Order_ID -> Sales Orders.Sales_Order_ID"
+        }
+      ]
+    },
+    {
+      "id": "order_line_for_item",
+      "source": "order_line",
+      "target": "item",
+      "name": "for_item",
+      "description": "Sales Order Lines.Item_ID is the item being ordered.",
+      "column": "Item_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Sales Order Lines.Item_ID -> Inventory Items.Item_ID"
+        }
+      ]
+    },
+    {
+      "id": "invoice_billed_to",
+      "source": "invoice",
+      "target": "customer",
+      "name": "billed_to",
+      "description": "Customer Invoices.Customer_ID is the customer being billed.",
+      "column": "Customer_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Customer Invoices.Customer_ID -> Customers.Customer_ID"
+        }
+      ]
+    },
+    {
+      "id": "invoice_owned_by",
+      "source": "invoice",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Customer Invoices.Company_ID is the legal entity that issues the invoice.",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Customer Invoices.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "invoice_for_order",
+      "source": "invoice",
+      "target": "order",
+      "name": "for_order",
+      "description": "Customer Invoices.Order_ID is the sales order this invoice bills.",
+      "column": "Order_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Customer Invoices.Order_ID -> Sales Orders.Sales_Order_ID"
+        }
+      ]
+    },
+    {
+      "id": "invoice_line_of_invoice",
+      "source": "invoice_line",
+      "target": "invoice",
+      "name": "of_invoice",
+      "description": "Customer Invoice Lines.Customer_Invoice_ID is the parent accounts-receivable invoice.",
+      "column": "Customer_Invoice_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Customer Invoice Lines.Customer_Invoice_ID -> Customer Invoices.Customer_Invoice_ID"
+        }
+      ]
+    },
+    {
+      "id": "invoice_line_for_item",
+      "source": "invoice_line",
+      "target": "item",
+      "name": "for_item",
+      "description": "Customer Invoice Lines.Item_ID is the item being invoiced.",
+      "column": "Item_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Customer Invoice Lines.Item_ID -> Inventory Items.Item_ID"
+        }
+      ]
+    },
+    {
+      "id": "receipt_settles",
+      "source": "receipt",
+      "target": "invoice",
+      "name": "settles",
+      "description": "Receipts.Customer_Invoice_ID: Customer invoice being settled.",
+      "column": "Customer_Invoice_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Receipts.Customer_Invoice_ID -> Customer Invoices.Customer_Invoice_ID"
+        }
+      ]
+    },
+    {
+      "id": "receipt_paid_by",
+      "source": "receipt",
+      "target": "customer",
+      "name": "paid_by",
+      "description": "Receipts.Customer_ID: Customer making the payment.",
+      "column": "Customer_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Receipts.Customer_ID -> Customers.Customer_ID"
+        }
+      ]
+    },
+    {
+      "id": "receipt_owned_by",
+      "source": "receipt",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Receipts.Company_ID: Owning legal entity (multi-company tenancy).",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Receipts.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "vendor_invoice_issued_by",
+      "source": "vendor_invoice",
+      "target": "vendor",
+      "name": "issued_by",
+      "description": "Vendor Invoices.Vendor_ID: Vendor who issued this invoice.",
+      "column": "Vendor_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Vendor Invoices.Vendor_ID -> Vendors.Vendor_ID"
+        }
+      ]
+    },
+    {
+      "id": "vendor_invoice_for_order",
+      "source": "vendor_invoice",
+      "target": "purchase_order",
+      "name": "for_order",
+      "description": "Vendor Invoices.PO_ID: Purchase order this invoice is for.",
+      "column": "PO_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Vendor Invoices.PO_ID -> Purchase Orders.Purchase_Order_ID"
+        }
+      ]
+    },
+    {
+      "id": "vendor_invoice_owned_by",
+      "source": "vendor_invoice",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Vendor Invoices.Company_ID: Owning legal entity (multi-company tenancy).",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Vendor Invoices.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "vendor_invoice_line_of_invoice",
+      "source": "vendor_invoice_line",
+      "target": "vendor_invoice",
+      "name": "of_invoice",
+      "description": "Vendor Invoice Lines.Vendor_Invoice_ID: Parent Vendor Invoices header.",
+      "column": "Vendor_Invoice_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Vendor Invoice Lines.Vendor_Invoice_ID -> Vendor Invoices.Vendor_Invoice_ID"
+        }
+      ]
+    },
+    {
+      "id": "vendor_invoice_line_for_item",
+      "source": "vendor_invoice_line",
+      "target": "item",
+      "name": "for_item",
+      "description": "Vendor Invoice Lines.Item_ID: Item being transacted.",
+      "column": "Item_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Vendor Invoice Lines.Item_ID -> Inventory Items.Item_ID"
+        }
+      ]
+    },
+    {
+      "id": "payment_settles",
+      "source": "payment",
+      "target": "vendor_invoice",
+      "name": "settles",
+      "description": "Payments.Vendor_Invoice_ID: Vendor invoice being paid.",
+      "column": "Vendor_Invoice_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Payments.Vendor_Invoice_ID -> Vendor Invoices.Vendor_Invoice_ID"
+        }
+      ]
+    },
+    {
+      "id": "payment_paid_to",
+      "source": "payment",
+      "target": "vendor",
+      "name": "paid_to",
+      "description": "Payments.Vendor_ID: Vendor receiving the payment.",
+      "column": "Vendor_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Payments.Vendor_ID -> Vendors.Vendor_ID"
+        }
+      ]
+    },
+    {
+      "id": "payment_owned_by",
+      "source": "payment",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Payments.Company_ID: Owning legal entity (multi-company tenancy).",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Payments.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "warehouse_owned_by",
+      "source": "warehouse",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Warehouses.Company_ID: Owning legal entity (multi-company tenancy).",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Warehouses.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "stock_held_in",
+      "source": "stock",
+      "target": "warehouse",
+      "name": "held_in",
+      "description": "Stock Levels.Warehouse_ID: Warehouse where stock is held.",
+      "column": "Warehouse_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Stock Levels.Warehouse_ID -> Warehouses.Warehouse_ID"
+        }
+      ]
+    },
+    {
+      "id": "stock_movement_of_item",
+      "source": "stock_movement",
+      "target": "item",
+      "name": "of_item",
+      "description": "Stock Movements.Item_ID: Item that moved.",
+      "column": "Item_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Stock Movements.Item_ID -> Inventory Items.Item_ID"
+        }
+      ]
+    },
+    {
+      "id": "stock_movement_in_warehouse",
+      "source": "stock_movement",
+      "target": "warehouse",
+      "name": "in_warehouse",
+      "description": "Stock Movements.Warehouse_ID: Warehouse involved in the movement.",
+      "column": "Warehouse_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Stock Movements.Warehouse_ID -> Warehouses.Warehouse_ID"
+        }
+      ]
+    },
+    {
+      "id": "stock_movement_owned_by",
+      "source": "stock_movement",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Stock Movements.Company_ID: Owning legal entity (multi-company tenancy).",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Stock Movements.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "vendor_owned_by",
+      "source": "vendor",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Vendors.Company_ID: Owning legal entity (multi-company tenancy).",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Vendors.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "purchase_order_issued_to",
+      "source": "purchase_order",
+      "target": "vendor",
+      "name": "issued_to",
+      "description": "Purchase Orders.Vendor_ID: Vendor the PO is issued to.",
+      "column": "Vendor_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Purchase Orders.Vendor_ID -> Vendors.Vendor_ID"
+        }
+      ]
+    },
+    {
+      "id": "purchase_order_owned_by",
+      "source": "purchase_order",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Purchase Orders.Company_ID: Owning legal entity (multi-company tenancy).",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Purchase Orders.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "purchase_order_line_of_order",
+      "source": "purchase_order_line",
+      "target": "purchase_order",
+      "name": "of_order",
+      "description": "Purchase Order Lines.Purchase_Order_ID: Parent Purchase Orders header.",
+      "column": "Purchase_Order_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Purchase Order Lines.Purchase_Order_ID -> Purchase Orders.Purchase_Order_ID"
+        }
+      ]
+    },
+    {
+      "id": "purchase_order_line_for_item",
+      "source": "purchase_order_line",
+      "target": "item",
+      "name": "for_item",
+      "description": "Purchase Order Lines.Item_ID: Item being transacted.",
+      "column": "Item_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Purchase Order Lines.Item_ID -> Inventory Items.Item_ID"
+        }
+      ]
+    },
+    {
+      "id": "goods_receipt_against_order",
+      "source": "goods_receipt",
+      "target": "purchase_order",
+      "name": "against_order",
+      "description": "Goods Receipts.PO_ID: Purchase order this receipt is against.",
+      "column": "PO_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Goods Receipts.PO_ID -> Purchase Orders.Purchase_Order_ID"
+        }
+      ]
+    },
+    {
+      "id": "goods_receipt_delivered_by",
+      "source": "goods_receipt",
+      "target": "vendor",
+      "name": "delivered_by",
+      "description": "Goods Receipts.Vendor_ID: Vendor delivering the goods.",
+      "column": "Vendor_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Goods Receipts.Vendor_ID -> Vendors.Vendor_ID"
+        }
+      ]
+    },
+    {
+      "id": "goods_receipt_received_into",
+      "source": "goods_receipt",
+      "target": "warehouse",
+      "name": "received_into",
+      "description": "Goods Receipts.Warehouse_ID: Warehouse receiving the goods [FK -> Warehouses].",
+      "column": "Warehouse_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Goods Receipts.Warehouse_ID -> Warehouses.Warehouse_ID"
+        }
+      ]
+    },
+    {
+      "id": "goods_receipt_line_of_receipt",
+      "source": "goods_receipt_line",
+      "target": "goods_receipt",
+      "name": "of_receipt",
+      "description": "Goods Receipt Lines.Goods_Receipt_ID: Parent goods receipt.",
+      "column": "Goods_Receipt_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Goods Receipt Lines.Goods_Receipt_ID -> Goods Receipts.Goods_Receipt_ID"
+        }
+      ]
+    },
+    {
+      "id": "goods_receipt_line_against_line",
+      "source": "goods_receipt_line",
+      "target": "purchase_order_line",
+      "name": "against_line",
+      "description": "Goods Receipt Lines.Purchase_Order_Line_ID: PO line being received.",
+      "column": "Purchase_Order_Line_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Goods Receipt Lines.Purchase_Order_Line_ID -> Purchase Order Lines.Purchase_Order_Line_ID"
+        }
+      ]
+    },
+    {
+      "id": "goods_receipt_line_for_item",
+      "source": "goods_receipt_line",
+      "target": "item",
+      "name": "for_item",
+      "description": "Goods Receipt Lines.Item_ID: Item being transacted.",
+      "column": "Item_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Goods Receipt Lines.Item_ID -> Inventory Items.Item_ID"
+        }
+      ]
+    },
+    {
+      "id": "product_extends_item",
+      "source": "product",
+      "target": "item",
+      "name": "extends_item",
+      "description": "Product Catalog.Item_ID: The item master row this product extends (1:1, UNIQUE).",
+      "column": "Item_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Product Catalog.Item_ID -> Inventory Items.Item_ID"
+        }
+      ]
+    },
+    {
+      "id": "product_owned_by",
+      "source": "product",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Product Catalog.Company_ID: Owning legal entity (multi-company tenancy).",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Product Catalog.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "production_order_makes",
+      "source": "production_order",
+      "target": "product",
+      "name": "makes",
+      "description": "Production Orders.Product_ID: Foreign key referencing Product Catalog.",
+      "column": "Product_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Production Orders.Product_ID -> Product Catalog.Product_ID"
+        }
+      ]
+    },
+    {
+      "id": "production_order_owned_by",
+      "source": "production_order",
+      "target": "legal_entity",
+      "name": "owned_by",
+      "description": "Production Orders.Company_ID: Owning legal entity (multi-company tenancy).",
+      "column": "Company_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Production Orders.Company_ID -> Companies.Company_ID"
+        }
+      ]
+    },
+    {
+      "id": "work_order_for_order",
+      "source": "work_order",
+      "target": "production_order",
+      "name": "for_order",
+      "description": "Work Orders.Production_Order_ID: Foreign key referencing Production Orders.",
+      "column": "Production_Order_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Work Orders.Production_Order_ID -> Production Orders.Production_Order_ID"
+        }
+      ]
+    },
+    {
+      "id": "production_log_on_work_order",
+      "source": "production_log",
+      "target": "work_order",
+      "name": "on_work_order",
+      "description": "Production Logs.Work_Order_ID: Foreign key referencing Work Orders.",
+      "column": "Work_Order_ID",
+      "documents": [
+        {
+          "sheet": "Relationships",
+          "locator": "Production Logs.Work_Order_ID -> Work Orders.Work_Order_ID"
+        }
+      ]
+    }
+  ]
+}

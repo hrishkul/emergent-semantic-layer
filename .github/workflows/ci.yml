@@ -29,7 +29,71 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -e ".[dev,pipeline,debate]"
+      - run: pip install -e ".[dev,pipeline,debate,mcp]"
       - run: ruff check src tests
       - run: python -m esl.migrate
       - run: pytest
+      - name: Debate eval gates on the latest recorded batch
+        run: python -m esl.evals score
+
+  warehouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[warehouse,mcp]"
+      - name: The dbt project is what the ontology compiles to
+        run: python -m esl.compile check
+      - name: Bronze Parquet for the duckdb target
+        run: python -m esl.compile bronze-parquet
+      - name: dbt build on duckdb, with key, relationship, and KPI reconciliation tests
+        working-directory: dbt
+        env:
+          ESL_DBT_TARGET: duckdb
+        run: dbt build --profiles-dir .
+      - name: The bigquery target parses
+        working-directory: dbt
+        env:
+          BQ_PROJECT: ci-parse-only
+        run: dbt parse --profiles-dir . --target bigquery --no-partial-parse
+      - name: The Cube model is what the manifest compiles to, and matches gold
+        run: |
+          python -m esl.cube check
+          python -m esl.cube verify --duckdb dbt/target/esl.duckdb
+      - name: Cube SQL API on the duckdb gold
+        run: |
+          docker compose --profile serving-duckdb up -d cube-duckdb
+          for i in $(seq 1 60); do (echo > /dev/tcp/127.0.0.1/15432) 2>/dev/null && break; sleep 2; done
+          sleep 5
+      - name: Approved measures equal gold through Cube; other aggregations are refused
+        run: python -m esl.cube check-sql-api --duckdb dbt/target/esl.duckdb
+      - name: MCP server - adversarial questions refused, benign answered through Cube
+        run: python -m esl.mcp_eval
+      - if: failure()
+        run: docker compose --profile serving-duckdb logs cube-duckdb | tail -50
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+      - name: VM scripts parse
+        working-directory: infra/vm
+        run: bash -n startup.sh && bash -n deploy.sh
+      - name: Production compose file resolves
+        working-directory: .
+        env:
+          ESL_REGISTRY: example
+          ESL_TAG: ci
+        run: docker compose -f deploy/compose.prod.yaml --profile jobs config -q

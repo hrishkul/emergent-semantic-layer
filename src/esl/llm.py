@@ -86,30 +86,32 @@ class GemmaClient:
         max_tokens: int = 1024,
         tool_choice: str | None = None,
     ) -> Completion:
+        # Calls run in parallel; only the ledger and the credentials are shared.
         with self._lock:
             self.ledger.check()
-            body: dict = {
-                "model": CHOSEN_MODEL_ID,
-                "messages": messages,
-                "max_tokens": max_tokens,
-                "temperature": 0,
-            }
-            if tools:
-                body["tools"] = tools
-                if tool_choice:
-                    body["tool_choice"] = tool_choice
-            payload = self._post(body)
-            usage = payload.get("usage") or {}
-            message = payload["choices"][0]["message"]
-            calls = [_tool_call(raw) for raw in message.get("tool_calls") or []]
-            completion = Completion(
-                content=message.get("content") or "",
-                tool_calls=calls,
-                prompt_tokens=int(usage.get("prompt_tokens") or 0),
-                completion_tokens=int(usage.get("completion_tokens") or 0),
-            )
+        body: dict = {
+            "model": CHOSEN_MODEL_ID,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": 0,
+        }
+        if tools:
+            body["tools"] = tools
+            if tool_choice:
+                body["tool_choice"] = tool_choice
+        payload = self._post(body)
+        usage = payload.get("usage") or {}
+        message = payload["choices"][0]["message"]
+        calls = [_tool_call(raw) for raw in message.get("tool_calls") or []]
+        completion = Completion(
+            content=message.get("content") or "",
+            tool_calls=calls,
+            prompt_tokens=int(usage.get("prompt_tokens") or 0),
+            completion_tokens=int(usage.get("completion_tokens") or 0),
+        )
+        with self._lock:
             self.ledger.add(completion.prompt_tokens, completion.completion_tokens)
-            return completion
+        return completion
 
     def _post(self, body: dict) -> dict:
         token = self._token()
@@ -134,14 +136,15 @@ class GemmaClient:
         import google.auth
         from google.auth.transport.requests import Request
 
-        if self._creds is None:
-            creds, _project = google.auth.default(
-                scopes=["https://www.googleapis.com/auth/cloud-platform"]
-            )
-            self._creds = creds
-        if not self._creds.valid:
-            self._creds.refresh(Request())
-        return self._creds.token
+        with self._lock:
+            if self._creds is None:
+                creds, _project = google.auth.default(
+                    scopes=["https://www.googleapis.com/auth/cloud-platform"]
+                )
+                self._creds = creds
+            if not self._creds.valid:
+                self._creds.refresh(Request())
+            return self._creds.token
 
 
 _GEMMA_CALL = re.compile(
